@@ -1,0 +1,351 @@
+// 時之沙漏 序章「沙沙的房間」單人試玩
+// 純前端、無外部依賴。進度存在 localStorage。
+
+// 之後接 Google 表單時，把網址填進來；空字串會顯示「即將開放」。
+const EMAIL_FORM_URL = '';
+const SAVE_KEY = 'sasa-escape-prologue-v1';
+
+// 謎題答案
+const DRAWER_CODE = [3, 1, 4, 2];
+const SYMBOLS = ['●', '▲', '★', '☾'];      // 箱子鎖上的圖案（GPT 畫的箱子就是這四個）
+const BOX_CODE = ['☾', '●', '★', '▲'];     // 窗外燈籠由左到右
+const SIFTS_NEEDED = 3;
+
+// 道具圖：GPT 產的貼紙集切出來的（assets/props/）
+const ITEMS = {
+  flashlight: { img: 'flashlight', name: '手電筒' },
+  battery: { img: 'battery', name: '電池' },
+  torch: { img: 'flashlight', name: '手電筒', glow: true },
+  sieve: { img: 'sieve', name: '篩子' },
+  gold: { img: 'gold', name: '金沙' },
+  letter: { img: 'letter', name: '紙條' },
+};
+
+const defaultState = () => ({
+  started: false, done: false, elapsed: 0, hints: 0,
+  inv: [], f: {}, drawer: [0, 0, 0, 0], box: [0, 0, 0, 0], sifts: 0,
+});
+let S = load();
+let selected = null;
+let dlgQueue = [];
+let dlgDone = null;
+
+function load() {
+  try { return Object.assign(defaultState(), JSON.parse(localStorage.getItem(SAVE_KEY))); }
+  catch { return defaultState(); }
+}
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch { /* 無痕模式等情況存不了，照樣能玩 */ } }
+
+const $ = (s) => document.querySelector(s);
+
+// ---------- 對話 ----------
+// 每句：[表情或角色, 文字]。表情是 sasa_xxx；'me' 代表旅人旁白。
+function say(lines, then) {
+  dlgQueue = lines.slice();
+  dlgDone = then || null;
+  nextLine();
+}
+function nextLine() {
+  const line = dlgQueue.shift();
+  if (!line) {
+    $('#dialog').classList.add('hidden');
+    const cb = dlgDone; dlgDone = null; if (cb) cb();
+    return;
+  }
+  const [who, text] = line;
+  const face = $('#dlgFace');
+  if (who === 'me') { face.style.visibility = 'hidden'; $('#dlgName').textContent = '你'; }
+  else if (who.startsWith('sasa')) { face.style.visibility = 'visible'; face.src = `assets/chars/${who}.webp`; $('#dlgName').textContent = '沙沙'; setSasa(who); }
+  else { face.style.visibility = 'visible'; face.src = `assets/chars/${who}.webp`; $('#dlgName').textContent = { mimi: '米米', gaga: '嘎嘎' }[who] || ''; }
+  $('#dlgText').textContent = text;
+  $('#dialog').classList.remove('hidden');
+}
+$('#dialog').addEventListener('click', nextLine);
+function setSasa(face) { $('#sasaImg').setAttribute('href', `assets/chars/${face}.webp`); }
+
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), 1800);
+}
+
+// ---------- 道具 ----------
+function give(id) { if (!S.inv.includes(id)) S.inv.push(id); toast(`得到：${ITEMS[id].name}`); save(); renderInv(); }
+function take(id) { S.inv = S.inv.filter((x) => x !== id); if (selected === id) selected = null; save(); renderInv(); }
+function has(id) { return S.inv.includes(id); }
+
+function renderInv() {
+  const box = $('#inventory'); box.innerHTML = '';
+  for (const id of S.inv) {
+    const b = document.createElement('button');
+    b.className = 'item' + (selected === id ? ' sel' : '') + (ITEMS[id].glow ? ' glow' : '');
+    b.innerHTML = `<img src="assets/props/${ITEMS[id].img}.webp" alt=""><small>${ITEMS[id].name}</small>`;
+    b.onclick = () => clickItem(id);
+    box.appendChild(b);
+  }
+  $('#scene').classList.toggle('using', !!selected);
+}
+function clickItem(id) {
+  // 在道具欄裡組合：選電池再點手電筒
+  if (selected && selected !== id) {
+    const pair = [selected, id].sort().join('+');
+    if (pair === 'battery+flashlight') {
+      take('battery'); take('flashlight'); selected = null; give('torch'); S.f.torch = true; save();
+      say([['sasa_great', '亮了。這樣床底下應該看得到。']]);
+      return;
+    }
+  }
+  if (id === 'letter' && !selected) { showLetter(); return; }
+  selected = selected === id ? null : id;
+  if (selected) toast(`拿著「${ITEMS[id].name}」，點房間裡的東西使用`);
+  renderInv();
+}
+
+// ---------- 場景點擊 ----------
+document.querySelectorAll('#scene .hot').forEach((el) =>
+  el.addEventListener('click', () => { if (!S.done) clickHot(el.dataset.hot); }));
+
+function clickHot(h) {
+  const using = selected; selected = null; renderInv();
+  if (using) return useOn(using, h);
+  ({
+    sasa: () => hint(true),
+    clock: () => {
+      if (S.f.tookBattery) return say([['sasa_think', '時鐘的電池借走了。反正它本來就停著。']]);
+      S.f.clock = true; save();
+      if (has('flashlight')) {
+        say([['me', '時鐘停在 11:59。背面有一顆電池。'], ['sasa_ok', '反正它也停了，電池拿去用吧。']], () => { S.f.tookBattery = true; give('battery'); });
+      } else {
+        say([['me', '時鐘停在 11:59，秒針一動也不動。'], ['sasa_think', '每次都停在這裡。燈節夜就快結束的那一分鐘。']]);
+      }
+    },
+    photos: () => say([
+      ['sasa_love', '這是我跟朋友們。米米、嘎嘎、呼嚕、呱滴。'],
+      ['sasa_tea', '米米很會囤東西，常常把零食藏在我房間。'],
+      ['sasa_think', '嘎嘎開了一間八卦報社，鎮上的消息都逃不過嘎嘎的耳朵。'],
+    ]),
+    window: () => { S.f.window = true; save(); openWindow(); },
+    drawer: () => S.f.drawerOpen ? say([['me', '抽屜空了。']]) : openDrawer(),
+    sheet: () => { S.f.sheet = true; save(); openSheet(); },
+    tea: () => say([['sasa_tea', '那是冰麥茶。房間好熱，我喝了好多。'], ['sasa_huh', '……好像有灑出來一點。']]),
+    fan: () => {
+      say([['sasa_sleep', '電扇要一直開著才行。我很怕熱。']]);
+    },
+    diary: () => { S.f.diary = true; save(); openDiary(); },
+    underbed: () => {
+      if (S.f.boxOpen) return say([['me', '床底只剩米米的零食箱，空的。']]);
+      if (S.f.boxFound) return openBox();
+      say([['me', '床底下黑漆漆的，什麼都看不到。'], ['sasa_huh', '我不太敢伸手進去。']]);
+    },
+    tub: () => {
+      if (S.f.tubDone) return say([['sasa_sleep', '沙子很乾淨。等這件事結束，我要好好洗一次。']]);
+      say([['sasa_love', '這是我的沙浴盆。每天要滾好幾次。'], ['me', '沙子裡好像有東西在閃，但用手撥不出來。']]);
+    },
+  }[h] || (() => {}))();
+}
+
+function useOn(item, h) {
+  if (item === 'torch' && h === 'underbed') {
+    if (S.f.boxOpen) return say([['me', '已經照過了。']]);
+    S.f.boxFound = true; save();
+    document.getElementById('boxShape').setAttribute('opacity', '1');
+    return say([['me', '光照進床底：有一個上了圖案鎖的小木箱。'], ['sasa_wow', '那是米米的零食箱。她又藏在我這裡了。']], openBox);
+  }
+  if (item === 'sieve' && h === 'tub') return openTub();
+  if (item === 'battery' && h === 'clock') return say([['sasa_think', '裝回去它也不會走的。']]);
+  if (item === 'flashlight' && h === 'underbed') return say([['me', '手電筒沒有電，按了沒反應。']]);
+  say([['sasa_huh', '好像不是這樣用。']]);
+}
+
+// ---------- 特寫 ----------
+function openCU(html, onReady) {
+  $('#cuContent').innerHTML = html; $('#closeup').classList.remove('hidden');
+  if (onReady) onReady($('#cuContent'));
+}
+function closeCU() { $('#closeup').classList.add('hidden'); }
+$('.cuClose').onclick = closeCU;
+
+function openSheet() {
+  openCU(`<h3>沙沙的沙浴紀錄</h3>
+    <table class="sheet"><tr><th>星期一</th><th>星期二</th><th>星期三</th><th>星期四</th></tr>
+    <tr><td>✓✓✓</td><td>✓</td><td class="stain">✓✓✓✓</td><td>✓✓</td></tr></table>
+    <p>右下角寫著：<b>「抽屜密碼＝這四天的沙浴次數，怕忘記。」</b></p>
+    <p>星期三那格被茶漬蓋住了。</p>`);
+}
+function openDiary() {
+  openCU(`<h3>沙沙的日記</h3><img class="propImg" src="assets/props/diary.webp" alt="" style="width:90px"><div class="note">
+    星期二　有點冷，只洗了一次。<br>
+    星期三　好熱好熱。平常洗兩次，今天多洗了兩次。<br>
+    星期四　米米來玩，又借走東西了。<br>
+    燈節夜　今晚怪怪的。這一頁我好像已經寫過了。</div>`);
+}
+function openWindow() {
+  openCU(`<h3>窗外的燈節</h3>
+    <div class="nightView">${BOX_CODE.map((s) => `<div class="lantern">${s}</div>`).join('')}</div>
+    <p>鐘樓上方飄著一排燈籠，從左到右畫著不同的圖案。</p>
+    <div class="sill">窗台上有沙子印出的大大爪印 🐾</div>`, () => {
+    if (!S.f.paw) { S.f.paw = true; save(); setTimeout(() => say([['sasa_huh', '這個爪印……不像鎮上任何人的。'], ['sasa_think', '第一個晚上敲窗的，會不會就是他？']]), 300); }
+  });
+}
+function openDrawer() {
+  const wheels = S.drawer.map((v, i) => `<div class="wheel"><button data-i="${i}" data-d="1">▲</button><div class="v" id="dw${i}">${v}</div><button data-i="${i}" data-d="-1">▼</button></div>`).join('');
+  openCU(`<h3>抽屜密碼鎖</h3><div class="lock">${wheels}</div><button class="tryBtn">打開</button>`, (root) => {
+    root.querySelectorAll('.wheel button').forEach((b) => b.onclick = () => {
+      const i = +b.dataset.i; S.drawer[i] = (S.drawer[i] + +b.dataset.d + 10) % 10; save();
+      root.querySelector(`#dw${i}`).textContent = S.drawer[i];
+    });
+    root.querySelector('.tryBtn').onclick = () => {
+      if (S.drawer.join('') === DRAWER_CODE.join('')) {
+        S.f.drawerOpen = true; save(); closeCU();
+        say([['me', '喀。抽屜打開了，裡面有一支手電筒。'], ['sasa_huh', '咦，電池不見了。'], ['sasa_think', '一定是米米借走的……房間裡還有什麼東西用電池呢。']], () => give('flashlight'));
+      } else {
+        root.querySelector('.lock').classList.add('sand', 'shake');
+        setTimeout(() => root.querySelector('.lock').classList.remove('sand', 'shake'), 400);
+        toast('打不開。');
+      }
+    };
+  });
+}
+function openBox() {
+  const slots = S.box.map((v, i) => `<button class="sym" data-i="${i}">${SYMBOLS[v]}</button>`).join(' ');
+  openCU(`<h3>米米的零食箱</h3><div class="lit"><img class="propImg" src="assets/props/box.webp" alt=""><div class="box">
+    <div style="margin-bottom:8px">🔒 圖案鎖（點圖案切換）</div><div class="lock">${slots}</div>
+    <small>箱底貼著：「密碼＝今晚的燈，從左到右」</small></div></div>
+    <button class="tryBtn">打開</button>`, (root) => {
+    root.querySelectorAll('.sym').forEach((b) => b.onclick = () => {
+      const i = +b.dataset.i; S.box[i] = (S.box[i] + 1) % SYMBOLS.length; save(); b.textContent = SYMBOLS[S.box[i]];
+    });
+    root.querySelector('.tryBtn').onclick = () => {
+      if (S.box.map((v) => SYMBOLS[v]).join('') === BOX_CODE.join('')) {
+        S.f.boxOpen = true; save(); closeCU();
+        document.getElementById('tubGlow').classList.add('on');
+        say([['me', '箱子打開了。裡面是滿滿的瓜子、一個篩子，還有一張紙條。'], ['mimi', '「沙沙，篩子借我篩瓜子，抱歉～　米米」'], ['sasa_cry', '難怪我找不到篩子……'], ['sasa_think', '有篩子就能把沙子裡閃閃的東西篩出來了。']], () => give('sieve'));
+      } else toast('打不開。');
+    };
+  });
+}
+function openTub() {
+  openCU(`<h3>沙浴盆</h3><img class="propImg" src="assets/props/sieve.webp" alt=""><div class="sand" id="sand">${S.sifts >= SIFTS_NEEDED ? FOUND : '・・・'}</div>
+    <p id="siftMsg">用篩子篩一篩。（${S.sifts}/${SIFTS_NEEDED}）</p><button class="tryBtn">篩沙</button>`, (root) => {
+    root.querySelector('.tryBtn').onclick = () => {
+      const sand = root.querySelector('#sand');
+      sand.classList.remove('shake'); void sand.offsetWidth; sand.classList.add('shake');
+      S.sifts++; save();
+      const msgs = ['篩出了一些毛……是我掉的。', '篩出一顆米米的瓜子。', '有東西在發光。'];
+      root.querySelector('#siftMsg').textContent = `${msgs[Math.min(S.sifts, 3) - 1]}（${Math.min(S.sifts, 3)}/${SIFTS_NEEDED}）`;
+      if (S.sifts >= SIFTS_NEEDED) {
+        sand.innerHTML = FOUND;
+        root.querySelector('.tryBtn').remove();
+        setTimeout(() => { closeCU(); finale(); }, 900);
+      }
+    };
+  });
+}
+const FOUND = '<img class="shine" src="assets/props/gold.webp" alt="金沙" style="width:110px"><img src="assets/props/letter.webp" alt="紙條" style="width:90px">';
+function showLetter() {
+  openCU(`<h3>沙子裡的紙條</h3><img class="propImg" src="assets/props/letter.webp" alt=""><div class="note" style="font-size:22px;text-align:center">今晚燈節，鐘樓見。<br>🐾</div>`);
+}
+
+// ---------- 結局 ----------
+function finale() {
+  S.f.tubDone = true; save();
+  document.getElementById('tubGlow').classList.remove('on');
+  give('gold'); give('letter');
+  say([
+    ['sasa_wow', '金色的沙子……這是鐘樓大沙漏裡的沙。'],
+    ['me', '紙條上寫著：「今晚燈節，鐘樓見。」角落蓋著同一個大爪印。'],
+    ['sasa_think', '沙漏的沙不見了，所以今晚一直重來。'],
+    ['sasa_ok', '去問嘎嘎吧。鎮上發生什麼事，嘎嘎一定知道。'],
+    ['sasa_love', '謝謝你願意幫我。下一章，我們報社見。'],
+  ], () => { S.done = true; save(); showEnd(); });
+}
+
+function showEnd() {
+  const t = fmt(S.elapsed);
+  const form = EMAIL_FORM_URL
+    ? `<a class="big" href="${EMAIL_FORM_URL}" target="_blank" rel="noopener">留 Email，第1章上線通知我</a>`
+    : `<span class="big sub">第1章「嘎嘎的八卦報社」製作中</span>`;
+  screen(`<img src="assets/chars/sasa_congrats.webp" alt="">
+    <h2>序章通關</h2><p>通關時間 ${t}・用了 ${S.hints} 次提示</p>
+    <p>你幫沙沙找到了鐘樓的金沙。<br>第1章可以和 2–4 位朋友一起連線解謎。</p>
+    ${form}<br><button class="big sub" id="again">重新開始</button>`);
+  $('#again').onclick = reset;
+}
+
+// ---------- 提示 ----------
+function stage() {
+  if (!S.f.drawerOpen) return 'drawer';
+  if (!S.f.torch) return 'battery';
+  if (!S.f.boxFound) return 'underbed';
+  if (!S.f.boxOpen) return 'box';
+  return 'sift';
+}
+const HINTS = {
+  drawer: ['書桌的抽屜鎖著。桌上那張紙是我的沙浴紀錄。', '星期三被茶漬蓋住了。我的日記應該有寫那天洗了幾次。', '密碼是 3 1 4 2。'],
+  battery: ['手電筒沒電。房間裡還有什麼東西用電池呢。', '那個停住的時鐘，背面有電池。', '點時鐘拿電池，再點道具欄的電池、然後點手電筒。'],
+  underbed: ['手電筒亮了。哪裡最暗？', '床底下。', '點道具欄的手電筒，再點床底。'],
+  box: ['這個箱子的圖案，我好像今晚在哪裡看過。', '窗外的燈籠上畫著圖案。', '從左到右：☾ ● ★ ▲'],
+  sift: ['篩子是用來篩沙子的。', '我的沙浴盆裡有東西在閃。', '點道具欄的篩子，再點沙浴盆，多篩幾次。'],
+};
+let hintLevel = {};
+function hint(fromSasa) {
+  const st = stage();
+  const lv = hintLevel[st] || 0;
+  if (fromSasa && lv === 0 && !confirmHintShown) {
+    confirmHintShown = true;
+    return say([['sasa_hi', '有卡住的話，點上面的「提示」我會告訴你。'], ['sasa_think', '不急，慢慢來。']]);
+  }
+  const lines = HINTS[st];
+  const text = lines[Math.min(lv, lines.length - 1)];
+  hintLevel[st] = lv + 1; S.hints++; save();
+  say([[lv >= 2 ? 'sasa_ok' : 'sasa_think', text]]);
+}
+let confirmHintShown = false;
+$('#btnHint').onclick = () => { if (!S.done && $('#dialog').classList.contains('hidden')) hint(false); };
+
+// ---------- 開始／選單 ----------
+function screen(html) { $('#screenContent').innerHTML = html; $('#screen').classList.remove('hidden'); }
+function hideScreen() { $('#screen').classList.add('hidden'); }
+
+function startScreen() {
+  screen(`<img src="assets/chars/sasa_hi.webp" alt="">
+    <h2>時之沙漏・序章<br>沙沙的房間</h2>
+    <p>沙丘鎮的燈節夜。<br>你路過一扇亮著燈的窗，一隻小絨鼠探出頭來。</p>
+    <p style="font-size:14px;opacity:.7">單人免費試玩・約 15 分鐘・進度會自動保存</p>
+    <button class="big" id="go">${S.started ? '繼續' : '開始'}</button>
+    ${S.started ? '<br><button class="big sub" id="restart">從頭開始</button>' : ''}`);
+  $('#go').onclick = () => {
+    hideScreen();
+    if (!S.started) {
+      S.started = true; save();
+      say([
+        ['sasa_hi', '你好，旅人。可以進來一下嗎。'],
+        ['sasa_think', '今晚已經是第三次燈節夜了。時間一直回到同一個晚上。'],
+        ['sasa_huh', '別人都不記得，只有我記得。大概因為我是夜貓子，整晚都醒著。'],
+        ['sasa_think', '第一個晚上有人敲過我的窗，留下了東西。可是我那時在沙浴，沒看到是誰。'],
+        ['sasa_ok', '可以幫我在房間裡找找看嗎。點一下房間裡的東西就能調查。'],
+      ]);
+    }
+  };
+  const r = $('#restart'); if (r) r.onclick = reset;
+}
+function reset() { try { localStorage.removeItem(SAVE_KEY); } catch {} S = defaultState(); location.reload(); }
+$('#btnMenu').onclick = () => { if (!S.done) startScreen(); };
+
+// ---------- 計時 ----------
+function fmt(s) { return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
+setInterval(() => {
+  if (S.started && !S.done && $('#screen').classList.contains('hidden') && !document.hidden) {
+    S.elapsed++; $('#timer').textContent = fmt(S.elapsed);
+    if (S.elapsed % 5 === 0) save();
+  }
+}, 1000);
+
+// ---------- 啟動 ----------
+function restoreScene() {
+  if (S.f.boxFound) document.getElementById('boxShape').setAttribute('opacity', '1');
+  if (S.f.boxOpen && !S.f.tubDone) document.getElementById('tubGlow').classList.add('on');
+  $('#timer').textContent = fmt(S.elapsed);
+}
+renderInv();
+restoreScene();
+if (S.done) showEnd(); else startScreen();
