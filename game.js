@@ -54,9 +54,9 @@ function nextLine() {
   }
   const [who, text] = line;
   const face = $('#dlgFace');
-  if (who === 'me') { face.style.visibility = 'hidden'; $('#dlgName').textContent = '你'; }
-  else if (who.startsWith('sasa')) { face.style.visibility = 'visible'; face.src = `assets/chars/${who}.webp`; $('#dlgName').textContent = '沙沙'; setSasa(who); }
-  else { face.style.visibility = 'visible'; face.src = `assets/chars/${who}.webp`; $('#dlgName').textContent = { mimi: '米米', gaga: '嘎嘎' }[who] || ''; }
+  if (who === 'me') { face.style.display = 'none'; $('#dlgName').textContent = '你'; }
+  else if (who.startsWith('sasa')) { face.style.display = ''; face.src = `assets/chars/${who}.webp`; $('#dlgName').textContent = '沙沙'; setSasa(who); }
+  else { face.style.display = ''; face.src = `assets/chars/${who}.webp`; $('#dlgName').textContent = { mimi: '米米', gaga: '嘎嘎' }[who] || ''; }
   $('#dlgText').textContent = text;
   $('#dialog').classList.remove('hidden');
 }
@@ -114,13 +114,8 @@ function clickHot(h) {
     sasa: () => hint(true),
     clock: () => {
       if (S.f.tookBattery) return say([['sasa_think', '時鐘的電池借走了。反正它本來就停著。']]);
-      S.f.clock = true; save();
-      if (has('flashlight')) {
-        S.f.tookBattery = true; give('battery');
-        say([['me', '時鐘停在 11:59。背面有一顆電池。'], ['sasa_ok', '反正它也停了，電池拿去用吧。']]);
-      } else {
-        say([['me', '時鐘停在 11:59，秒針一動也不動。'], ['sasa_think', '每次都停在這裡。燈節夜就快結束的那一分鐘。']]);
-      }
+      S.f.clock = true; S.f.tookBattery = true; save(); give('battery');
+      say([['me', '時鐘停在 11:59，秒針一動也不動。背面裝著一顆電池。'], ['sasa_think', '每次都停在這裡。燈節夜就快結束的那一分鐘。'], ['sasa_ok', '反正它也停了，電池拿去吧，說不定用得到。']]);
     },
     photos: () => say([
       ['sasa_love', '這是我跟朋友們。米米、嘎嘎、呼嚕、呱滴。'],
@@ -130,7 +125,7 @@ function clickHot(h) {
     window: () => { S.f.window = true; save(); openWindow(); },
     drawer: () => S.f.drawerOpen ? say([['me', '抽屜空了。']]) : openDrawer(),
     sheet: () => { S.f.sheet = true; save(); openSheet(); },
-    tea: () => say([['sasa_tea', '那是冰麥茶。房間好熱，我喝了好多。'], ['sasa_huh', '……好像有灑出來一點。']]),
+    tea: () => say([['sasa_tea', '那是麥茶。明明很怕熱，晚上還是想喝一杯熱的。'], ['sasa_huh', '……好像有灑出來一點，沙浴紀錄被我弄髒了。']]),
     fan: () => {
       say([['sasa_sleep', '電扇要一直開著才行。我很怕熱。']]);
     },
@@ -267,14 +262,38 @@ function finale() {
 
 function showEnd() {
   const t = fmt(S.elapsed);
-  const form = EMAIL_FORM_URL
+  const form = window.SASA_FIREBASE
+    ? `<form id="signup"><p>第1章「嘎嘎的八卦報社」上線時通知你：</p>
+        <input type="email" id="signupEmail" required maxlength="100" placeholder="你的 Email" autocomplete="email">
+        <button class="big" type="submit">通知我</button><p id="signupMsg" class="small"></p></form>`
+    : EMAIL_FORM_URL
     ? `<a class="big" href="${EMAIL_FORM_URL}" target="_blank" rel="noopener">留 Email，第1章上線通知我</a>`
     : `<span class="big sub">第1章「嘎嘎的八卦報社」製作中</span>`;
   screen(`<img src="assets/chars/sasa_congrats.webp" alt="">
     <h2>序章通關</h2><p>通關時間 ${t}・用了 ${S.hints} 次提示</p>
-    <p>你幫沙沙找到了鐘樓的金沙。<br>第1章可以和 2–4 位朋友一起連線解謎。</p>
+    <p>你幫沙沙找到了鐘樓的金沙。<br>第1章要和一位朋友各用一支手機，連線合作解謎。</p>
     ${form}<br><button class="big sub" id="again">重新開始</button>`);
   $('#again').onclick = reset;
+  if ($('#signup')) $('#signup').onsubmit = submitEmail;
+}
+
+// 把 email 存進 Firebase 的 signups（規則只允許新增，不能讀）
+async function submitEmail(e) {
+  e.preventDefault();
+  const email = $('#signupEmail').value.trim();
+  const msg = $('#signupMsg');
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msg.textContent = 'Email 格式好像不對'; return; }
+  const btn = $('#signup button'); btn.disabled = true; msg.textContent = '送出中…';
+  try {
+    const v = '10.14.1';
+    const { initializeApp, getApps } = await import(`https://www.gstatic.com/firebasejs/${v}/firebase-app.js`);
+    const db = await import(`https://www.gstatic.com/firebasejs/${v}/firebase-database.js`);
+    const app = getApps()[0] || initializeApp(window.SASA_FIREBASE);
+    await db.push(db.ref(db.getDatabase(app), 'signups'), { email, at: db.serverTimestamp(), from: 'prologue' });
+    $('#signup').innerHTML = '<p>收到了。第1章上線時沙沙會寫信給你。</p>';
+  } catch (err) {
+    console.warn(err); btn.disabled = false; msg.textContent = '送出失敗，請稍後再試一次';
+  }
 }
 
 // ---------- 提示 ----------
@@ -287,7 +306,7 @@ function stage() {
 }
 const HINTS = {
   drawer: ['書桌的抽屜鎖著。桌上那張紙是我的沙浴紀錄。', '星期三被茶漬蓋住了。我的日記應該有寫那天洗了幾次。', '密碼是 3 1 4 2。'],
-  battery: ['手電筒沒電。房間裡還有什麼東西用電池呢。', '那個停住的時鐘，背面有電池。', '點時鐘拿電池，再點道具欄的電池、然後點手電筒。'],
+  battery: ['手電筒沒電。房間裡還有什麼東西用電池呢。', '那個停住的時鐘，背面有電池。', '點時鐘拿電池，再點道具欄的電池、然後點手電筒，兩個就會裝在一起。'],
   underbed: ['手電筒亮了。哪裡最暗？', '床底下。', '點道具欄的手電筒，再點床底。'],
   box: ['這個箱子的圖案，我好像今晚在哪裡看過。', '窗外的燈籠上畫著圖案。', '從左到右：☾ ● ★ ▲'],
   sift: ['篩子是用來篩沙子的。', '我的沙浴盆裡有東西在閃。', '點道具欄的篩子，再點沙浴盆，多篩幾次。'],
@@ -345,6 +364,14 @@ setInterval(() => {
     if (S.elapsed % 5 === 0) save();
   }
 }, 1000);
+
+// ---------- 手機：房間可左右滑動 ----------
+(function sceneScroll() {
+  const wrap = $('#sceneWrap'), hintEl = $('#swipeHint');
+  const center = () => { if (wrap.scrollWidth > wrap.clientWidth) wrap.scrollLeft = (wrap.scrollWidth - wrap.clientWidth) / 2; };
+  addEventListener('load', center); addEventListener('resize', center);
+  ['touchmove', 'wheel', 'pointerdown'].forEach((ev) => wrap.addEventListener(ev, () => hintEl.classList.add('gone'), { passive: true }));
+})();
 
 // ---------- 啟動 ----------
 function restoreScene() {

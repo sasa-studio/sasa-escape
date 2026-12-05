@@ -18,8 +18,10 @@
   </header>
 
   <!-- 房間場景：背景是 Gemini 產的圖，可點的地方是透明區塊（data-hot） -->
+  <div id="sceneWrap">
   <svg id="scene" viewBox="0 0 1000 622" role="img" aria-label="沙沙的房間">
     <defs>
+      <linearGradient id="underbedFade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2618"/><stop offset=".55" stop-color="#2a1b12"/><stop offset="1" stop-color="#6b4630"/></linearGradient>
       <radialGradient id="glow"><stop offset="0" stop-color="#fff6b0"/><stop offset="1" stop-color="#ffd54a" stop-opacity="0"/></radialGradient>
     </defs>
     <image href="assets/bg/room.webp" x="0" y="0" width="1000" height="622"/>
@@ -28,11 +30,13 @@
       <text x="743" y="60">☾</text><text x="801" y="60">●</text><text x="860" y="60">★</text><text x="919" y="60">▲</text>
     </g>
     <!-- 相框裡放朋友們 -->
-    <image href="assets/chars/mimi.webp" x="298" y="82" width="64" height="64"/>
-    <image href="assets/chars/gaga.webp" x="342" y="70" width="64" height="64"/>
-    <image href="assets/chars/hulu.webp" x="390" y="78" width="70" height="70"/>
-    <image href="assets/chars/guadi.webp" x="418" y="74" width="40" height="40"/>
+    <image href="assets/chars/mimi.webp" x="290" y="84" width="50" height="62"/>
+    <image href="assets/chars/gaga.webp" x="335" y="80" width="50" height="66"/>
+    <image href="assets/chars/hulu.webp" x="380" y="80" width="50" height="66"/>
+    <image href="assets/chars/guadi.webp" x="425" y="92" width="44" height="52"/>
+    <rect x="614" y="447" width="386" height="46" fill="url(#underbedFade)"/>
     <image id="boxShape" href="assets/props/box.webp" x="905" y="436" width="62" height="62" opacity="0"/>
+    <ellipse cx="860" cy="604" rx="52" ry="9" fill="#5a3a22" opacity=".35"/>
     <circle id="tubGlow" cx="520" cy="505" r="26" fill="url(#glow)" opacity="0"/>
 
     <g class="hot" data-hot="clock"><circle cx="121" cy="89" r="58"/></g>
@@ -49,6 +53,8 @@
       <image id="sasaImg" href="assets/chars/sasa_hi.webp" x="790" y="470" width="140" height="140"/>
     </g>
   </svg>
+  <div id="swipeHint">← 左右滑動看看整個房間 →</div>
+  </div>
 
   <!-- 道具欄 -->
   <div id="inventory" aria-label="道具欄"></div>
@@ -68,6 +74,7 @@
   <div id="screen" class="hidden"><div class="screenBox" id="screenContent"></div></div>
   <div id="toast" class="hidden"></div>
 </div>
+<script src="firebase-config.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

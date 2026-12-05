@@ -80,3 +80,20 @@ button { font: inherit; cursor: pointer; }
   .item { width: 52px; height: 52px; font-size: 22px; }
   .lantern { width: 62px; height: 76px; font-size: 22px; }
 }
+#signup { margin: 10px auto; max-width: 420px; }
+#signup input { font-size: 17px; padding: 10px 12px; border: 3px solid #3a2e2a; border-radius: 12px; width: 70%; box-sizing: border-box; }
+#signup .small { font-size: 14px; min-height: 1em; }
+
+/* 場景外框：手機直式時讓房間變大、可左右滑動，點擊區域才不會太小 */
+#sceneWrap { position: relative; border-radius: 12px; overflow: hidden; }
+#swipeHint { display: none; }
+@media (max-width: 600px) and (orientation: portrait) {
+  #sceneWrap { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  #sceneWrap::-webkit-scrollbar { display: none; }
+  #scene { width: auto; height: min(58vh, 520px); max-width: none; border-radius: 0; }
+  #swipeHint { display: block; position: sticky; left: 0; width: 100%; margin-top: -34px; height: 34px; line-height: 34px; text-align: center; font-size: 13px; color: #fff8e8; background: linear-gradient(transparent, rgba(30, 20, 45, .65)); pointer-events: none; transition: opacity .4s; }
+  #swipeHint.gone { opacity: 0; }
+  #topbar { padding: 6px 8px; }
+  #topbar .title span { display: none; }
+  #topbar button { padding: 4px 8px; white-space: nowrap; }
+}
