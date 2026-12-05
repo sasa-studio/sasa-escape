@@ -85,6 +85,7 @@ function renderInv() {
   $('#scene').classList.toggle('using', !!selected);
 }
 function clickItem(id) {
+  if (talking()) return nextLine();
   // 在道具欄裡組合：選電池再點手電筒
   if (selected && selected !== id) {
     const pair = [selected, id].sort().join('+');
@@ -104,7 +105,9 @@ function clickItem(id) {
 document.querySelectorAll('#scene .hot').forEach((el) =>
   el.addEventListener('click', () => { if (!S.done) clickHot(el.dataset.hot); }));
 
+const talking = () => !$('#dialog').classList.contains('hidden');
 function clickHot(h) {
+  if (talking()) return nextLine();
   const using = selected; selected = null; renderInv();
   if (using) return useOn(using, h);
   ({
@@ -113,7 +116,8 @@ function clickHot(h) {
       if (S.f.tookBattery) return say([['sasa_think', '時鐘的電池借走了。反正它本來就停著。']]);
       S.f.clock = true; save();
       if (has('flashlight')) {
-        say([['me', '時鐘停在 11:59。背面有一顆電池。'], ['sasa_ok', '反正它也停了，電池拿去用吧。']], () => { S.f.tookBattery = true; give('battery'); });
+        S.f.tookBattery = true; give('battery');
+        say([['me', '時鐘停在 11:59。背面有一顆電池。'], ['sasa_ok', '反正它也停了，電池拿去用吧。']]);
       } else {
         say([['me', '時鐘停在 11:59，秒針一動也不動。'], ['sasa_think', '每次都停在這裡。燈節夜就快結束的那一分鐘。']]);
       }
@@ -196,7 +200,8 @@ function openDrawer() {
     root.querySelector('.tryBtn').onclick = () => {
       if (S.drawer.join('') === DRAWER_CODE.join('')) {
         S.f.drawerOpen = true; save(); closeCU();
-        say([['me', '喀。抽屜打開了，裡面有一支手電筒。'], ['sasa_huh', '咦，電池不見了。'], ['sasa_think', '一定是米米借走的……房間裡還有什麼東西用電池呢。']], () => give('flashlight'));
+        give('flashlight');
+        say([['me', '喀。抽屜打開了，裡面有一支手電筒。'], ['sasa_huh', '咦，電池不見了。'], ['sasa_think', '一定是米米借走的……房間裡還有什麼東西用電池呢。']]);
       } else {
         root.querySelector('.lock').classList.add('sand', 'shake');
         setTimeout(() => root.querySelector('.lock').classList.remove('sand', 'shake'), 400);
@@ -218,7 +223,8 @@ function openBox() {
       if (S.box.map((v) => SYMBOLS[v]).join('') === BOX_CODE.join('')) {
         S.f.boxOpen = true; save(); closeCU();
         document.getElementById('tubGlow').classList.add('on');
-        say([['me', '箱子打開了。裡面是滿滿的瓜子、一個篩子，還有一張紙條。'], ['mimi', '「沙沙，篩子借我篩瓜子，抱歉～　米米」'], ['sasa_cry', '難怪我找不到篩子……'], ['sasa_think', '有篩子就能把沙子裡閃閃的東西篩出來了。']], () => give('sieve'));
+        give('sieve');
+        say([['me', '箱子打開了。裡面是滿滿的瓜子、一個篩子，還有一張紙條。'], ['mimi', '「沙沙，篩子借我篩瓜子，抱歉～　米米」'], ['sasa_cry', '難怪我找不到篩子……'], ['sasa_think', '有篩子就能把沙子裡閃閃的東西篩出來了。']]);
       } else toast('打不開。');
     };
   });
@@ -342,10 +348,17 @@ setInterval(() => {
 
 // ---------- 啟動 ----------
 function restoreScene() {
+  // 舊版的 bug 可能讓道具沒拿到，這裡補回來
+  const got = (id) => S.inv.includes(id);
+  if (S.f.drawerOpen && !S.f.torch && !got('flashlight')) S.inv.push('flashlight');
+  if (S.f.tookBattery && !S.f.torch && !got('battery')) S.inv.push('battery');
+  if (S.f.boxOpen && !S.f.tubDone && !got('sieve')) S.inv.push('sieve');
+  if (S.f.tubDone && !S.done) S.done = true;
+  save();
   if (S.f.boxFound) document.getElementById('boxShape').setAttribute('opacity', '1');
   if (S.f.boxOpen && !S.f.tubDone) document.getElementById('tubGlow').classList.add('on');
   $('#timer').textContent = fmt(S.elapsed);
 }
-renderInv();
 restoreScene();
+renderInv();
 if (S.done) showEnd(); else startScreen();
