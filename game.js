@@ -25,6 +25,17 @@ const defaultState = () => ({
   started: false, done: false, elapsed: 0, hints: 0,
   inv: [], f: {}, drawer: [0, 0, 0, 0], box: [0, 0, 0, 0], sifts: 0,
 });
+// 換網址搬家：舊網址的轉址頁會把進度放在 #mig= 帶過來，收下後從網址拿掉
+(function importMigration() {
+  const m = location.hash.match(/(?:^#|&)mig=([A-Za-z0-9_-]+)/);
+  if (!m) return;
+  try {
+    const data = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')))));
+    const v = data[SAVE_KEY];
+    if (typeof v === 'string' && v.length < 20000 && !localStorage.getItem(SAVE_KEY)) { JSON.parse(v); localStorage.setItem(SAVE_KEY, v); }
+  } catch { /* 壞掉的資料就略過 */ }
+  history.replaceState(null, '', location.pathname + location.search);
+})();
 let S = load();
 let selected = null;
 let dlgQueue = [];
