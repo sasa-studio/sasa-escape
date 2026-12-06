@@ -80,7 +80,7 @@ function toast(msg) {
 }
 
 // ---------- 道具 ----------
-function give(id) { if (!S.inv.includes(id)) S.inv.push(id); toast(`得到：${ITEMS[id].name}`); save(); renderInv(); }
+function give(id) { if (!S.inv.includes(id)) { S.inv.push(id); Sfx.play('item'); } toast(`得到：${ITEMS[id].name}`); save(); renderInv(); }
 function take(id) { S.inv = S.inv.filter((x) => x !== id); if (selected === id) selected = null; save(); renderInv(); }
 function has(id) { return S.inv.includes(id); }
 
@@ -200,7 +200,7 @@ function openDrawer() {
   const wheels = S.drawer.map((v, i) => `<div class="wheel"><button data-i="${i}" data-d="1">▲</button><div class="v" id="dw${i}">${v}</div><button data-i="${i}" data-d="-1">▼</button></div>`).join('');
   openCU(`<h3>抽屜密碼鎖</h3><div class="lock">${wheels}</div><button class="tryBtn">打開</button>`, (root) => {
     root.querySelectorAll('.wheel button').forEach((b) => b.onclick = () => {
-      const i = +b.dataset.i; S.drawer[i] = (S.drawer[i] + +b.dataset.d + 10) % 10; save();
+      Sfx.play('tick'); const i = +b.dataset.i; S.drawer[i] = (S.drawer[i] + +b.dataset.d + 10) % 10; save();
       root.querySelector(`#dw${i}`).textContent = S.drawer[i];
     });
     root.querySelector('.tryBtn').onclick = () => {
@@ -211,7 +211,7 @@ function openDrawer() {
       } else {
         root.querySelector('.lock').classList.add('sand', 'shake');
         setTimeout(() => root.querySelector('.lock').classList.remove('sand', 'shake'), 400);
-        toast('打不開。');
+        { Sfx.play('bad'); toast('打不開。'); }
       }
     };
   });
@@ -223,7 +223,7 @@ function openBox() {
     <small>箱底貼著：「密碼＝今晚的燈，從左到右」</small></div></div>
     <button class="tryBtn">打開</button>`, (root) => {
     root.querySelectorAll('.sym').forEach((b) => b.onclick = () => {
-      const i = +b.dataset.i; S.box[i] = (S.box[i] + 1) % SYMBOLS.length; save(); b.textContent = SYMBOLS[S.box[i]];
+      Sfx.play('tick'); const i = +b.dataset.i; S.box[i] = (S.box[i] + 1) % SYMBOLS.length; save(); b.textContent = SYMBOLS[S.box[i]];
     });
     root.querySelector('.tryBtn').onclick = () => {
       if (S.box.map((v) => SYMBOLS[v]).join('') === BOX_CODE.join('')) {
@@ -231,7 +231,7 @@ function openBox() {
         document.getElementById('tubGlow').classList.add('on');
         give('sieve');
         say([['me', '箱子打開了。裡面是滿滿的瓜子、一個篩子，還有一張紙條。'], ['mimi', '「沙沙，篩子借我篩瓜子，抱歉～　米米」'], ['sasa_cry', '難怪我找不到篩子……'], ['sasa_think', '有篩子就能把沙子裡閃閃的東西篩出來了。']]);
-      } else toast('打不開。');
+      } else { Sfx.play('bad'); toast('打不開。'); }
     };
   });
 }
@@ -268,7 +268,7 @@ function finale() {
     ['sasa_think', '沙漏的沙不見了，所以今晚一直重來。'],
     ['sasa_ok', '去問嘎嘎吧。鎮上發生什麼事，嘎嘎一定知道。'],
     ['sasa_love', '謝謝你願意幫我。下一章，我們報社見。'],
-  ], () => { S.done = true; save(); showEnd(); });
+  ], () => { S.done = true; save(); Sfx.play('win'); showEnd(); });
 }
 
 function showEnd() {
@@ -336,6 +336,7 @@ function hint(fromSasa) {
   say([[lv >= 2 ? 'sasa_ok' : 'sasa_think', text]]);
 }
 let confirmHintShown = false;
+Sfx.bind($('#btnSfx'));
 $('#btnHint').onclick = () => { if (!S.done && $('#dialog').classList.contains('hidden')) hint(false); };
 
 // ---------- 開始／選單 ----------

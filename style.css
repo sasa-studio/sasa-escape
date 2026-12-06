@@ -97,3 +97,5 @@ button { font: inherit; cursor: pointer; }
   #topbar .title span { display: none; }
   #topbar button { padding: 4px 8px; white-space: nowrap; }
 }
+/* 音效開關：只是小圖示，不用黃色按鈕外框 */
+#topbar button.icon { background: none; border: none; padding: 2px 4px; font-size: 18px; }
