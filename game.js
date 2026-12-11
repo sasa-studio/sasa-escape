@@ -280,12 +280,25 @@ function showEnd() {
     : EMAIL_FORM_URL
     ? `<a class="big" href="${EMAIL_FORM_URL}" target="_blank" rel="noopener">留 Email，第1章上線通知我</a>`
     : `<span class="big sub">第1章「嘎嘎的八卦報社」製作中</span>`;
+  // 完整版（私人 repo）的 index.html 有 <meta name="sasa-full">，通關直接接第1章；公開站沒有這行，維持 Email 通知
+  const full = !!document.querySelector('meta[name="sasa-full"]');
+  const next = full ? `<a class="big" href="ch1/">前往第1章：嘎嘎的八卦報社</a>` : form;
   screen(`<img src="assets/chars/sasa_congrats.webp" alt="">
     <h2>序章通關</h2><p>通關時間 ${t}・用了 ${S.hints} 次提示</p>
-    <p>你幫沙沙找到了鐘樓的金沙。<br>第1章要和一位朋友各用一支手機，連線合作解謎。</p>
-    ${form}<br><button class="big sub" id="again">重新開始</button>`);
+    <p>你幫沙沙找到了刻刻鎮鐘樓的金沙。<br>第1章要和一位朋友各用一支手機，連線合作解謎。</p>
+    ${next}${full ? '<br><a class="big sub" href="chapters.html">章節地圖</a>' : ''}<br><button class="big sub" id="again">重新開始</button>`);
+  if (full) recordCleared();
   $('#again').onclick = reset;
   if ($('#signup')) $('#signup').onsubmit = submitEmail;
+}
+
+// 通關紀錄給章節地圖用（完整版才有地圖；格式同 common/polish.js）
+function recordCleared() {
+  try {
+    const k = 'tokinosuna-cleared-v1', all = JSON.parse(localStorage.getItem(k) || '{}'), o = all.prologue || {};
+    all.prologue = { best: o.best != null ? Math.min(o.best, S.elapsed) : S.elapsed, hints: o.hints != null ? Math.min(o.hints, S.hints) : S.hints, times: (o.times || 0) + (o.at ? 0 : 1), at: o.at || Date.now() };
+    localStorage.setItem(k, JSON.stringify(all));
+  } catch { /* 無痕模式 */ }
 }
 
 // 把 email 存進 Firebase 的 signups（規則只允許新增，不能讀）
@@ -346,7 +359,7 @@ function hideScreen() { $('#screen').classList.add('hidden'); }
 function startScreen() {
   screen(`<img src="assets/chars/sasa_hi.webp" alt="">
     <h2>時之沙漏・序章<br>沙沙的房間</h2>
-    <p>沙丘鎮的燈節夜。<br>你路過一扇亮著燈的窗，一隻小絨鼠探出頭來。</p>
+    <p>刻刻鎮外的沙丘鎮，燈節夜。<br>你路過一扇亮著燈的窗，一隻小絨鼠探出頭來。</p>
     <p style="font-size:14px;opacity:.7">單人免費試玩・約 15 分鐘・進度會自動保存</p>
     <button class="big" id="go">${S.started ? '繼續' : '開始'}</button>
     ${S.started ? '<br><button class="big sub" id="restart">從頭開始</button>' : ''}`);
