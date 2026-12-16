@@ -90,7 +90,8 @@ button { font: inherit; cursor: pointer; }
 @media (max-width: 600px) and (orientation: portrait) {
   #sceneWrap { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
   #sceneWrap::-webkit-scrollbar { display: none; }
-  #scene { width: auto; height: min(58vh, 520px); max-width: none; border-radius: 0; }
+  /* 房間盡量吃滿手機高度（扣掉頂列、道具欄與對話框的位置），點擊區域更大 */
+  #scene { width: auto; height: min(58vh, 520px); height: clamp(380px, calc(100svh - 300px), 640px); max-width: none; border-radius: 0; }
   #swipeHint { display: block; position: sticky; left: 0; width: 100%; margin-top: -34px; height: 34px; line-height: 34px; text-align: center; font-size: 13px; color: #fff8e8; background: linear-gradient(transparent, rgba(30, 20, 45, .65)); pointer-events: none; transition: opacity .4s; }
   #swipeHint.gone { opacity: 0; }
   #topbar { padding: 6px 8px; }
