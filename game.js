@@ -48,6 +48,8 @@ function load() {
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch { /* 無痕模式等情況存不了，照樣能玩 */ } }
 
 const $ = (s) => document.querySelector(s);
+// 手感與場景動態在 prologue-fx.js（window.PFx）。沒載到時全部變成「不做事」，點擊玩法照常能通關。
+const FX = window.PFx || new Proxy({}, { get: () => () => null });
 
 // ---------- 對話 ----------
 // 每句：[表情或角色, 文字]。表情是 sasa_xxx；'me' 代表旅人旁白。
@@ -80,7 +82,12 @@ function toast(msg) {
 }
 
 // ---------- 道具 ----------
-function give(id) { if (!S.inv.includes(id)) { S.inv.push(id); Sfx.play('item'); } toast(`得到：${ITEMS[id].name}`); save(); renderInv(); }
+function give(id) {
+  const fresh = !S.inv.includes(id);
+  if (fresh) { S.inv.push(id); Sfx.play('item'); }
+  toast(`得到：${ITEMS[id].name}`); save(); renderInv();
+  if (fresh) FX.gain($(`#inventory .item[data-id="${id}"]`)); // 在畫面中間亮相再飛進道具欄
+}
 function take(id) { S.inv = S.inv.filter((x) => x !== id); if (selected === id) selected = null; save(); renderInv(); }
 function has(id) { return S.inv.includes(id); }
 
@@ -89,30 +96,49 @@ function renderInv() {
   for (const id of S.inv) {
     const b = document.createElement('button');
     b.className = 'item' + (selected === id ? ' sel' : '') + (ITEMS[id].glow ? ' glow' : '');
-    b.innerHTML = `<img src="assets/props/${ITEMS[id].img}.webp" alt=""><small>${ITEMS[id].name}</small>`;
+    b.dataset.id = id;
+    b.innerHTML = `<img src="assets/props/${ITEMS[id].img}.webp" alt="" draggable="false"><small>${ITEMS[id].name}</small>`;
     b.onclick = () => clickItem(id);
     box.appendChild(b);
   }
   $('#scene').classList.toggle('using', !!selected);
 }
+// 兩個道具組合（先點一個再點另一個，或把一個拖到另一個上）。組得起來回傳 true
+function combine(a, b) {
+  if ([a, b].sort().join('+') !== 'battery+flashlight') return false;
+  take('battery'); take('flashlight'); selected = null; give('torch'); S.f.torch = true; save();
+  say([['sasa_great', '亮了。這樣床底下應該看得到。']]);
+  return true;
+}
 function clickItem(id) {
   if (talking()) return nextLine();
   // 在道具欄裡組合：選電池再點手電筒
-  if (selected && selected !== id) {
-    const pair = [selected, id].sort().join('+');
-    if (pair === 'battery+flashlight') {
-      take('battery'); take('flashlight'); selected = null; give('torch'); S.f.torch = true; save();
-      say([['sasa_great', '亮了。這樣床底下應該看得到。']]);
-      return;
-    }
-  }
+  if (selected && selected !== id && combine(selected, id)) return;
   if (id === 'letter' && !selected) { showLetter(); return; }
   selected = selected === id ? null : id;
-  if (selected) toast(`拿著「${ITEMS[id].name}」，點房間裡的東西使用`);
+  if (selected) toast(`拿著「${ITEMS[id].name}」，點房間裡的東西使用（也可以直接拖過去）`);
   renderInv();
 }
+// 拖曳：按住道具拖到房間裡的東西或另一個道具上，等同「先點道具、再點目標」
+FX.dragItems($('#inventory'), {
+  targets: '#scene .hot, #inventory .item',
+  scroller: $('#sceneWrap'),
+  canDrag: () => !S.done && !talking(),
+  // 這裡不能重畫道具列（手指正按著那一格），只把「選取中」的樣子拿掉
+  onStart: () => { selected = null; document.querySelectorAll('#inventory .item.sel').forEach((el) => el.classList.remove('sel')); $('#scene').classList.remove('using'); },
+  onDrop: (id, el) => {
+    if (!has(id) || S.done) return false;
+    if (el.dataset.hot) return useOn(id, el.dataset.hot) === true;
+    if (combine(id, el.dataset.id)) return true;
+    say([['sasa_huh', '好像不是這樣用。']]);
+    return false;
+  },
+});
 
 // ---------- 場景點擊 ----------
+// 場景的生命感（燈籠、熱氣、電扇……）；點一下有漣漪，點空白處時可以點的東西會亮一下
+FX.ambient($('#plFx'));
+FX.taps($('#plSceneBox'), $('#plFx'), { canPeek: () => !S.done });
 document.querySelectorAll('#scene .hot').forEach((el) =>
   el.addEventListener('click', () => { if (!S.done) clickHot(el.dataset.hot); }));
 
@@ -153,17 +179,47 @@ function clickHot(h) {
   }[h] || (() => {}))();
 }
 
+// 把道具用在房間裡的東西上。用上了回傳 true（拖曳時用來決定複本是縮進目標還是彈回道具格）
 function useOn(item, h) {
   if (item === 'torch' && h === 'underbed') {
-    if (S.f.boxOpen) return say([['me', '已經照過了。']]);
-    S.f.boxFound = true; save();
-    document.getElementById('boxShape').setAttribute('opacity', '1');
-    return say([['me', '光照進床底：有一個上了圖案鎖的小木箱。'], ['sasa_wow', '那是米米的零食箱。她又藏在我這裡了。']], openBox);
+    if (S.f.boxOpen) { say([['me', '已經照過了。']]); return false; }
+    if (S.f.boxFound) { openBox(); return true; }
+    openUnderbed();
+    return true;
   }
-  if (item === 'sieve' && h === 'tub') return openTub();
-  if (item === 'battery' && h === 'clock') return say([['sasa_think', '裝回去它也不會走的。']]);
-  if (item === 'flashlight' && h === 'underbed') return say([['me', '手電筒沒有電，按了沒反應。']]);
-  say([['sasa_huh', '好像不是這樣用。']]);
+  if (item === 'sieve' && h === 'tub') { openTub(); return true; }
+  if (item === 'battery' && h === 'clock') say([['sasa_think', '裝回去它也不會走的。']]);
+  else if (item === 'flashlight' && h === 'underbed') say([['me', '手電筒沒有電，按了沒反應。']]);
+  else say([['sasa_huh', '好像不是這樣用。']]);
+  return false;
+}
+
+// 床底：用手電筒照來照去，自己把箱子找出來（prologue-fx.js 的 beam）。沒載到手感檔時直接照到。
+const BOX_LINES = [['me', '光照進床底：有一個上了圖案鎖的小木箱。'], ['sasa_wow', '那是米米的零食箱。她又藏在我這裡了。']];
+function foundBox() { S.f.boxFound = true; save(); document.getElementById('boxShape').setAttribute('opacity', '1'); }
+function openUnderbed() {
+  if (!window.PFx) { foundBox(); return say(BOX_LINES, openBox); }
+  const seeds = [[20, 70, 20], [31, 82, -30], [43, 66, 70], [52, 84, 10], [61, 72, -50], [69, 86, 40]];
+  openCU(`<h3>床底下</h3>
+    <div class="plDark" id="ubDark" tabindex="0" role="application" aria-label="黑漆漆的床底。按住移動手電筒，或用方向鍵。">
+      <i class="plSlat"></i><i class="plDust" style="left:7%;top:60%"></i><i class="plDust" style="left:38%;top:30%"></i><i class="plFur" style="left:24%;top:42%"></i>
+      ${seeds.map(([x, y, r]) => `<i class="plSeed" style="left:${x}%;top:${y}%;--r:${r}deg"></i>`).join('')}
+      <img class="plBoxHid" src="assets/props/box.webp" alt="">
+      <span class="plDarkTip">按住，移動手電筒 🔦</span>
+    </div>
+    <p class="plTip" id="ubMsg">黑漆漆的。照一照，看看裡面有什麼。</p>
+    <button class="tryBtn plHelp" id="ubHelp" hidden>幫我照</button>`, (root) => {
+    const panel = root.querySelector('#ubDark');
+    const b = FX.beam(panel, { target: root.querySelector('.plBoxHid'), onFound: () => {
+      foundBox(); Sfx.play('item');
+      root.querySelector('#ubMsg').textContent = '照到了！角落有一個小木箱。';
+      root.querySelector('#ubHelp').hidden = true;
+      setTimeout(() => { if (!panel.isConnected) return; closeCU(); say(BOX_LINES, openBox); }, 1000);
+    } });
+    // 照了一陣子還沒照到：給一顆「幫我照」，不會卡在這裡
+    setTimeout(() => { if (panel.isConnected && !S.f.boxFound) root.querySelector('#ubHelp').hidden = false; }, 9000);
+    root.querySelector('#ubHelp').onclick = () => b.reveal();
+  });
 }
 
 // ---------- 特寫 ----------
@@ -196,12 +252,39 @@ function openWindow() {
     if (!S.f.paw) { S.f.paw = true; save(); setTimeout(() => say([['sasa_huh', '這個爪印……不像鎮上任何人的。'], ['sasa_think', '第一個晚上敲窗的，會不會就是他？']]), 300); }
   });
 }
+// 滾輪上的字：中間一格是目前的值，上下兩格由 CSS 用 data-prev／data-next 畫（textContent 只有目前的值）
+const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+const stripHTML = (labels, v) => `<span class="plStrip" data-prev="${labels[(v + labels.length - 1) % labels.length]}" data-next="${labels[(v + 1) % labels.length]}">${labels[v]}</span>`;
+function paintWheel(win, labels, v) {
+  const strip = win.querySelector('.plStrip');
+  strip.textContent = labels[v];
+  strip.dataset.prev = labels[(v + labels.length - 1) % labels.length];
+  strip.dataset.next = labels[(v + 1) % labels.length];
+}
+// 一個滾輪：可以上下滑（FX.wheel）、也可以用 step(±1) 一格一格轉。get／set 讀寫存檔裡的那一格
+function bindWheel(win, labels, get, set) {
+  const n = labels.length;
+  const put = (v) => { set(v); save(); paintWheel(win, labels, v); };
+  const w = FX.wheel(win, { count: n, get, set: put, onTick: () => Sfx.play('tick') });
+  const step = (d, tap) => {
+    if (w) return tap ? w.tap(d) : w.step(d);
+    Sfx.play('tick'); put(((get() + d) % n + n) % n);
+  };
+  win.addEventListener('keydown', (e) => {
+    const d = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0;
+    if (d) { e.preventDefault(); step(d); }
+  });
+  return step;
+}
 function openDrawer() {
-  const wheels = S.drawer.map((v, i) => `<div class="wheel"><button data-i="${i}" data-d="1">▲</button><div class="v" id="dw${i}">${v}</div><button data-i="${i}" data-d="-1">▼</button></div>`).join('');
-  openCU(`<h3>抽屜密碼鎖</h3><div class="lock">${wheels}</div><button class="tryBtn">打開</button>`, (root) => {
-    root.querySelectorAll('.wheel button').forEach((b) => b.onclick = () => {
-      Sfx.play('tick'); const i = +b.dataset.i; S.drawer[i] = (S.drawer[i] + +b.dataset.d + 10) % 10; save();
-      root.querySelector(`#dw${i}`).textContent = S.drawer[i];
+  const wheels = S.drawer.map((v, i) => `<div class="wheel"><button data-i="${i}" data-d="1" aria-label="第 ${i + 1} 個數字加一">▲</button>`
+    + `<div class="v plWheel" id="dw${i}" tabindex="0" role="spinbutton" aria-label="第 ${i + 1} 個數字" aria-valuemin="0" aria-valuemax="9" aria-valuenow="${v}">${stripHTML(DIGITS, v)}</div>`
+    + `<button data-i="${i}" data-d="-1" aria-label="第 ${i + 1} 個數字減一">▼</button></div>`).join('');
+  openCU(`<h3>抽屜密碼鎖</h3><div class="lock">${wheels}</div><p class="plTip">上下滑動數字，或按 ▲▼</p><button class="tryBtn">打開</button>`, (root) => {
+    root.querySelectorAll('.wheel').forEach((el, i) => {
+      const win = el.querySelector('.plWheel');
+      const step = bindWheel(win, DIGITS, () => S.drawer[i], (v) => { S.drawer[i] = v; win.setAttribute('aria-valuenow', v); });
+      el.querySelectorAll('button').forEach((b) => b.onclick = () => step(+b.dataset.d));
     });
     root.querySelector('.tryBtn').onclick = () => {
       if (S.drawer.join('') === DRAWER_CODE.join('')) {
@@ -217,13 +300,14 @@ function openDrawer() {
   });
 }
 function openBox() {
-  const slots = S.box.map((v, i) => `<button class="sym" data-i="${i}">${SYMBOLS[v]}</button>`).join(' ');
+  const slots = S.box.map((v, i) => `<button class="sym plWheel" data-i="${i}" aria-label="第 ${i + 1} 格圖案">${stripHTML(SYMBOLS, v)}</button>`).join(' ');
   openCU(`<h3>米米的零食箱</h3><div class="lit"><img class="propImg" src="assets/props/box.webp" alt=""><div class="box">
-    <div style="margin-bottom:8px">🔒 圖案鎖（點圖案切換）</div><div class="lock">${slots}</div>
+    <div style="margin-bottom:8px">🔒 圖案鎖（上下滑動，或點一下切換）</div><div class="lock">${slots}</div>
     <small>箱底貼著：「密碼＝今晚的燈，從左到右」</small></div></div>
     <button class="tryBtn">打開</button>`, (root) => {
-    root.querySelectorAll('.sym').forEach((b) => b.onclick = () => {
-      Sfx.play('tick'); const i = +b.dataset.i; S.box[i] = (S.box[i] + 1) % SYMBOLS.length; save(); b.textContent = SYMBOLS[S.box[i]];
+    root.querySelectorAll('.sym').forEach((b, i) => {
+      const step = bindWheel(b, SYMBOLS, () => S.box[i], (v) => { S.box[i] = v; });
+      b.onclick = () => step(1, true); // 點一下＝下一個圖案（剛滑完放開的那一下不算）
     });
     root.querySelector('.tryBtn').onclick = () => {
       if (S.box.map((v) => SYMBOLS[v]).join('') === BOX_CODE.join('')) {
@@ -235,21 +319,42 @@ function openBox() {
     };
   });
 }
+// 篩沙：按住篩子左右搖（prologue-fx.js 的 shaker），搖 4 下算篩一次，一共篩 3 次；也可以按「篩沙」一次篩一下
+const SWINGS = 4;
 function openTub() {
-  openCU(`<h3>沙浴盆</h3><img class="propImg" src="assets/props/sieve.webp" alt=""><div class="sand" id="sand">${S.sifts >= SIFTS_NEEDED ? FOUND : '・・・'}</div>
-    <p id="siftMsg">用篩子篩一篩。（${S.sifts}/${SIFTS_NEEDED}）</p><button class="tryBtn">篩沙</button>`, (root) => {
-    root.querySelector('.tryBtn').onclick = () => {
-      const sand = root.querySelector('#sand');
+  const done = S.sifts >= SIFTS_NEEDED;
+  const count = () => `（${Math.min(S.sifts, SIFTS_NEEDED)}/${SIFTS_NEEDED}）`;
+  openCU(`<h3>沙浴盆</h3>
+    <div class="plSift plIdle" id="siftArea" tabindex="0" role="application" aria-label="篩子在沙浴盆上方。按住左右搖，或輪流按左右方向鍵。">
+      <img class="propImg plSieve" src="assets/props/sieve.webp" alt="" draggable="false"><div class="plGrains"></div>
+      <div class="sand" id="sand">${done ? FOUND : '・・・'}</div>
+    </div>
+    <div class="plPips" aria-hidden="true">${'<i></i>'.repeat(SWINGS)}</div>
+    <p id="siftMsg">${window.PFx ? '按住篩子，左右搖一搖。' : '用篩子篩一篩。'}${count()}</p><button class="tryBtn">篩沙</button>`, (root) => {
+    const sand = root.querySelector('#sand'), pips = [...root.querySelectorAll('.plPips i')];
+    const pip = (n) => pips.forEach((el, k) => el.classList.toggle('on', k < n));
+    // 篩完一次。回傳 false＝三次都篩完了
+    const sift = () => {
+      if (S.sifts >= SIFTS_NEEDED) return false;
       sand.classList.remove('shake'); void sand.offsetWidth; sand.classList.add('shake');
       S.sifts++; save();
       const msgs = ['篩出了一些毛……是我掉的。', '篩出一顆米米的瓜子。', '有東西在發光。'];
-      root.querySelector('#siftMsg').textContent = `${msgs[Math.min(S.sifts, 3) - 1]}（${Math.min(S.sifts, 3)}/${SIFTS_NEEDED}）`;
-      if (S.sifts >= SIFTS_NEEDED) {
-        sand.innerHTML = FOUND;
-        root.querySelector('.tryBtn').remove();
-        setTimeout(() => { closeCU(); finale(); }, 900);
-      }
+      root.querySelector('#siftMsg').textContent = `${msgs[Math.min(S.sifts, 3) - 1]}${count()}`;
+      Sfx.play(S.sifts >= SIFTS_NEEDED ? 'item' : 'pop');
+      setTimeout(() => pip(0), 260);
+      if (S.sifts < SIFTS_NEEDED) return true;
+      sand.innerHTML = FOUND;
+      root.querySelector('.tryBtn').remove();
+      setTimeout(() => { closeCU(); finale(); }, 900);
+      return false;
     };
+    root.querySelector('.tryBtn').onclick = sift;
+    if (done) { root.querySelector('.tryBtn').remove(); root.querySelector('#siftArea').classList.remove('plIdle'); return; }
+    FX.shaker(root.querySelector('#siftArea'), root.querySelector('.plSieve'), {
+      need: SWINGS, grains: root.querySelector('.plGrains'),
+      onSwing: (n) => { pip(n); Sfx.play('slide'); },
+      onDone: sift,
+    });
   });
 }
 const FOUND = '<img class="shine" src="assets/props/gold.webp" alt="金沙" style="width:110px"><img src="assets/props/letter.webp" alt="紙條" style="width:90px">';
@@ -287,6 +392,7 @@ function showEnd() {
     <h2>序章通關</h2><p>通關時間 ${t}・用了 ${S.hints} 次提示</p>
     <p>你幫沙沙找到了刻刻鎮鐘樓的金沙。<br>第1章要和一位朋友各用一支手機，連線合作解謎。</p>
     ${next}${full ? '<br><a class="big sub" href="chapters.html">章節地圖</a>' : ''}<br><button class="big sub" id="again">重新開始</button>`);
+  FX.shower($('#screen')); // 金沙從上面灑下來
   if (full) { recordCleared(); if (window.Stats) Stats.hit('clear'); }
   $('#again').onclick = reset;
   if ($('#signup')) $('#signup').onsubmit = submitEmail;

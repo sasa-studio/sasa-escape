@@ -1,5 +1,5 @@
-// 音效與背景音樂：全部用 WebAudio 即時合成，不用下載音檔。（公開站只放序章那首，正本在私人 repo）
-// 旋律、和弦都是本專案自己寫的（全部原創，無外部素材），沒有用到任何外部音樂或音色檔。
+// 音效與背景音樂：全部用 WebAudio 即時合成，不用下載音檔。序章與各季各章共用。
+// 旋律、和弦都是本專案自己寫的（授權紀錄見 docs/音樂授權紀錄.md），沒有用到任何外部音樂或音色檔。
 // 手機要先有一次點擊才能出聲，所以第一次點畫面（或按鍵）時才建立 AudioContext、開始放背景音樂。
 // 設定存在 localStorage：sasa-sfx-off（全部靜音）、sasa-vol-music、sasa-vol-sfx（0～100）。
 // 頂列的 🔊 按鈕打開聲音設定小面板（音樂音量、音效音量、全部靜音）。
@@ -10,6 +10,10 @@
   const clamp = (v) => Math.max(0, Math.min(100, Math.round(+v) || 0));
   let off = load(KEY, '0') === '1';
   let volMusic = clamp(load(KEY_MUSIC, 60)), volSfx = clamp(load(KEY_SFX, 100));
+  // 一個人玩（solo.html）：兩個角色各在一個 iframe，外層把 iframe 取名 solo0、solo1。
+  // 背景音樂與通關樂句只由 solo0 放（不然會疊成兩份）；沒輪到的那一格由外層呼叫 Sfx.hush(true)，暫時不出音效也不震動。
+  const SOLO = (() => { try { return window.parent !== window && /^solo[01]$/.test(window.name) ? window.name : ''; } catch { return ''; } })();
+  let hushed = false;
 
   // 混音：音效一條、音樂一條，各自調音量，再一起進喇叭
   let ctx = null, sfxBus = null, musicBus = null;
@@ -58,13 +62,14 @@
     item: () => { tone(784, 0, 0.1); tone(1175, 0.08, 0.18); }, // 拿到道具
     bad: () => tone(220, 0, 0.22, 'triangle', 0.16, 140), // 不對、打不開
     ok: () => [523, 659, 784].forEach((f, i) => tone(f, i * 0.08, 0.22, 'triangle', 0.15)), // 解開一關
-    win: () => Music.clear(), // 通關：放通關樂句（背景音樂先停，樂句完再淡回來）
-    // 抽屜、鎖、紙、鏡頭切換
+    win: () => Music.clear(), // 通關：放這一季的通關樂句（背景音樂先停，樂句完再淡回來）
+    // 以下是 3D 原型（ch1-3d）加的：抽屜、鎖、紙、鏡頭切換
     slide: () => noise(0, 0.28, 900, 0.16), // 拉抽屜
     rattle: () => [0, 0.07, 0.14].forEach((t) => noise(t, 0.05, 2200, 0.12)), // 鎖著，喀喀兩聲
     clack: () => { noise(0, 0.05, 3000, 0.2); tone(180, 0.04, 0.12, 'square', 0.08, 90); }, // 鎖打開
     paper: () => noise(0, 0.18, 4000, 0.08), // 拿起紙
     whoosh: () => noise(0, 0.25, 600, 0.05), // 換視角（很輕）
+    stamp: () => { noise(0, 0.07, 700, 0.2); tone(150, 0, 0.14, 'sine', 0.2, 70); }, // 過關蓋章（common/feel.js）：悶悶的一聲「咚」
   };
 
   // ===================== 背景音樂 =====================
@@ -112,7 +117,7 @@
     clock(hi, t) { noise(t, 0.03, hi ? 3200 : 2400, 0.035, out(), true); }, // 時鐘滴答
   };
 
-  // 主題曲（原創）。chords 每小節一組（兩組＝前後各半小節）；bass 是每格（八分音符）要不要彈低音：R 根音、5 五度、8 高八度、. 不彈
+  // 各季主題曲（原創）。chords 每小節一組（兩組＝前後各半小節）；bass 是每格（八分音符）要不要彈低音：R 根音、5 五度、8 高八度、. 不彈
   const SONGS = {
     // 序章「沙沙的房間」：C 大調音樂盒，像午後的小房間
     prologue: {
@@ -125,13 +130,13 @@
       ],
     },
   };
-  // 通關樂句（原創，2～3 秒）：[第幾格(八分音符), 音名, 長度(格)]，最後一個和弦拉長
+  // 各季通關樂句（原創，2～3 秒）：[第幾格(八分音符), 音名, 長度(格)]，最後一個和弦拉長
   const CLEARS = {
     prologue: { bpm: 120, lead: 'box', notes: [[0, 'C5', 1], [1, 'E5', 1], [2, 'G5', 1], [3, 'C6', 4]], end: 'C4 E4 G4 C5' },
   };
   const CLEAR_VOL = { box: 0.16, pluck: 0.15, flute: 0.12, bell: 0.14 }; // 樂句比背景旋律大聲一點，跟原本通關音效差不多
-  // 公開站只有序章
-  function seasonOf() { return 'prologue'; }
+  // 這一頁放哪一首：序章（根目錄）放序章那首。
+  let seasonOf = () => 'prologue';
   // 把旋律字串展開成 [第幾格, MIDI, 長度(格)]
   function parseBar(s) {
     const out = [], tok = s.trim().split(/\s+/);
@@ -149,7 +154,7 @@
     season: seasonOf(location.pathname),
     song: null, step: 0, next: 0, timer: 0, lastClear: -99,
     start() {
-      if (!ctx || this.timer || !this.season || ducked || document.hidden) return;
+      if (!ctx || this.timer || !this.season || ducked || document.hidden || SOLO === 'solo1') return;
       this.song = this.song || prep(SONGS[this.season]);
       this.next = ctx.currentTime + 0.1;
       this.timer = setInterval(() => this.tick(), 90);
@@ -185,7 +190,8 @@
       // 章節的通關處理和通關畫面（common/polish.js）可能前後各叫一次 win：幾秒內只放一次
       if (ctx.currentTime - this.lastClear < 5) return;
       this.lastClear = ctx.currentTime;
-      const c = CLEARS.prologue, eighth = 60 / c.bpm / 2, t0 = ctx.currentTime + 0.05;
+      // 3D 版（ch1-3d）沒有背景音樂，但它是第一季第 1 章，放第一季的樂句
+      const c = CLEARS[this.season || (/\/ch1-3d\//.test(location.pathname) ? 's1' : 'prologue')], eighth = 60 / c.bpm / 2, t0 = ctx.currentTime + 0.05;
       ducked = true; applyVolume(0.3); this.stop();
       const last = Math.max(...c.notes.map(([p, , len]) => p + len)), endAt = t0 + c.notes[c.notes.length - 1][0] * eighth;
       instOut = sfxBus; // 樂句算通關音效：跟著音效音量走
@@ -254,14 +260,36 @@
   }
   function close() { if (panel) panel.hidden = true; showBtn(); }
 
+  // 別的分頁（或一個人玩的另一格）改了聲音設定：這邊跟著改
+  addEventListener('storage', (e) => {
+    if (e.key !== null && e.key !== KEY && e.key !== KEY_MUSIC && e.key !== KEY_SFX) return;
+    off = load(KEY, '0') === '1'; volMusic = clamp(load(KEY_MUSIC, 60)); volSfx = clamp(load(KEY_SFX, 100));
+    applyVolume(); sync();
+  });
+
   window.Sfx = {
     play(name) {
       if (off) return;
-      if (buzz && VIBE[name] && navigator.vibrate) { try { navigator.vibrate(VIBE[name]); } catch { /* 有些瀏覽器不給震 */ } }
+      // 一個人玩：通關樂句只由放背景音樂的那一格（solo0）放一次；其他音效只有輪到的那一格出聲
+      if (SOLO && name === 'win') { if (SOLO !== 'solo0') return; } else if (hushed) return;
+      // 還沒碰過畫面就震動會被瀏覽器擋下來、在 console 記一筆錯誤（例如重新整理後直接看到通關畫面），所以先看有沒有碰過
+      if (buzz && VIBE[name] && navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) { try { navigator.vibrate(VIBE[name]); } catch { /* 有些瀏覽器不給震 */ } }
       if (!ctx || ctx.state !== 'running' || !SOUNDS[name]) return;
       try { SOUNDS[name](); } catch { /* 音效失敗不影響遊戲 */ }
     },
+    // 說話聲（common/feel.js 對話逐字時用）：很輕、很短的一聲。pitch 是頻率（Hz），每個角色固定一個音高，每一聲再微微飄一點才不會像機器。
+    // 跟其他音效一樣受靜音與 hush 控制；不震動。低音在手機喇叭上比較小聲，所以音量稍微補一點。
+    talk(pitch) {
+      if (off || hushed || !ctx || ctx.state !== 'running') return;
+      const f = Math.max(140, Math.min(1400, +pitch || 440)) * (0.97 + Math.random() * 0.06);
+      try { tone(f, 0, 0.05, 'triangle', 0.028 + 0.018 * Math.max(0, Math.min(1, (520 - f) / 300)), f * 0.92); } catch { /* 音效失敗不影響遊戲 */ }
+    },
     get off() { return off; },
+    // 一個人玩用：hush(true) 暫時不出音效（不存進設定）；unlock() 讓外層的「開始」按鈕幫這一格解鎖聲音
+    hush(on) { hushed = !!on; },
+    get hushed() { return hushed; },
+    get solo() { return SOLO; },
+    unlock,
     set haptics(on) { buzz = !!on; },
     get ctx() { return ctx; }, // 給 3D 原型的環境音用
     get season() { return Music.season; }, // 目前放哪一季的音樂（測試用；null＝不放）

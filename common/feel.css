@@ -1,0 +1,102 @@
+/* 共用手感的樣式（配合 common/feel.js）：對話逐字、過關大字、答錯抖一下……
+   class 與 keyframes 一律 feel- 開頭；只動 transform／opacity，不造成版面重排。 */
+:root { --feel-ready: 1; } /* feel.js 用這個確認樣式已經載入；還沒載入之前不做需要樣式的效果 */
+
+/* ---------- 1. 對話逐字 ---------- */
+/* 每個字一個 span，animation-delay 由 feel.js 逐字寫在 style 上。span 維持 inline：換行、避頭尾（句號不落在行首）都和原本一樣 */
+.feel-ch { opacity: 0; animation: feel-ch-in .14s ease-out both; }
+#dlgText.feel-all .feel-ch { opacity: 1; animation: none; } /* 整句顯示完（跑完或被點一下補完） */
+@keyframes feel-ch-in { from { opacity: 0; } to { opacity: 1; } }
+/* 「點一下繼續 ▸」：整句顯示完才出現，然後輕輕往右點一點 */
+#dlgText.feel-typing + .dlgNext { opacity: 0; }
+#dlgText.feel-typed + .dlgNext { animation: feel-next-in .2s ease-out both, feel-next-nod 1.5s .3s ease-in-out infinite; }
+@keyframes feel-next-in { from { opacity: 0; } }
+@keyframes feel-next-nod { 50% { transform: translateX(4px); } }
+
+/* ---------- 2. 過關蓋章 ---------- */
+/* 蓋在畫面中央偏上（下面是劇情對話框），不擋操作。z-index 比對話框（30）、提示（50）高，比灑沙（60）低：沙會灑在章上面 */
+.feel-stamp { position: fixed; inset: 0; z-index: 58; pointer-events: none; display: flex; align-items: center; justify-content: center; padding-bottom: 20vh; overflow: hidden; }
+.feel-stamp b { font-size: clamp(34px, 11vw, 60px); font-weight: 900; letter-spacing: .08em; white-space: nowrap; color: #3a2e2a; background: #ffd54a; border: 5px solid #3a2e2a; border-radius: 18px; padding: .16em .5em .2em .58em; box-shadow: 0 6px 0 #3a2e2a, 0 16px 30px rgba(0,0,0,.4); rotate: -6deg; animation: feel-stamp 1.15s cubic-bezier(.2,.9,.3,1) both; }
+@keyframes feel-stamp {
+  0% { opacity: 0; scale: 2.3; }
+  13% { opacity: 1; scale: .9; }
+  21% { scale: 1.07; }
+  29% { scale: 1; }
+  76% { opacity: 1; scale: 1; translate: 0 0; }
+  100% { opacity: 0; scale: 1; translate: 0 -20px; }
+}
+
+/* ---------- 3. 答錯抖一下 ---------- */
+/* 用獨立的 translate 屬性，不會蓋掉元素自己的 transform；outline 不佔版面 */
+.feel-shake { animation: feel-shake .34s ease-in-out both; }
+.feel-shake-s { animation: feel-shake-s .24s ease-in-out both; }
+@keyframes feel-shake {
+  0%, 100% { translate: 0 0; outline: 3px solid rgba(214, 69, 65, 0); outline-offset: -3px; }
+  14% { translate: -8px 0; outline-color: rgba(214, 69, 65, .8); }
+  30% { translate: 7px 0; }
+  46% { translate: -5px 0; }
+  62% { translate: 4px 0; outline-color: rgba(214, 69, 65, .55); }
+  80% { translate: -2px 0; }
+}
+@keyframes feel-shake-s { 0%, 100% { translate: 0 0; } 25% { translate: -3px 0; } 55% { translate: 3px 0; } 80% { translate: -1px 0; } }
+
+/* ---------- 4. 按壓回饋 ---------- */
+/* 用 :where() 讓這幾條沒有權重：各章自己有寫 transition 或 scale 的元素以各章為準。用獨立的 scale 屬性，不動各章的 transform */
+:where(#stage, #lobby, #closeup, .screenBox, #topbar) :where(button, .roleBtn, a.big) { transition: scale .1s ease-out; }
+:where(#stage, #lobby, #closeup, .screenBox, #topbar) :where(button, .roleBtn, a.big):where(:not(:disabled)):active { scale: .95; }
+:where(#dialog) { transition: scale .1s ease-out; }
+:where(#dialog):active { scale: .985; }
+
+/* ---------- 5. 換關進場 ---------- */
+.feel-enter { animation: feel-enter .42s ease-out both; }
+@keyframes feel-enter { from { opacity: 0; translate: 0 14px; } }
+
+/* ---------- 6. 卡住提醒：「💡 提示」輕輕晃、發一圈光 ---------- */
+.feel-nudge { animation: feel-nudge 2.4s ease-in-out infinite; }
+@keyframes feel-nudge {
+  0%, 60%, 100% { rotate: 0deg; box-shadow: 0 0 0 0 rgba(255, 213, 74, 0); }
+  66% { rotate: -7deg; box-shadow: 0 0 0 0 rgba(255, 213, 74, .9); }
+  74% { rotate: 6deg; }
+  82% { rotate: -4deg; }
+  90% { rotate: 2deg; box-shadow: 0 0 0 12px rgba(255, 213, 74, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feel-ch { opacity: 1; animation: none; }
+  #dlgText.feel-typed + .dlgNext { animation: none; }
+  .feel-stamp b { animation: feel-stamp-calm 1.15s linear both; }
+  .feel-shake, .feel-shake-s, .feel-enter, .feel-nudge { animation: none; }
+  :where(#stage, #lobby, #closeup, .screenBox, #topbar) :where(button, .roleBtn, a.big), :where(#dialog) { transition: none; }
+}
+@keyframes feel-stamp-calm { 0% { opacity: 0; } 12%, 80% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ---------- 7. 密碼輪用滑的 ---------- */
+/* 直的滑動交給密碼輪（不捲頁面）；數字跟著手指動，放開彈回 */
+#stage .wheel { touch-action: pan-x pinch-zoom; }
+#stage .wheel .v { cursor: ns-resize; }
+.feel-roll-up { animation: feel-roll-up .2s ease-out; }
+.feel-roll-down { animation: feel-roll-down .2s ease-out; }
+@keyframes feel-roll-up { from { transform: translateY(60%); opacity: .25; } }
+@keyframes feel-roll-down { from { transform: translateY(-60%); opacity: .25; } }
+
+/* ---------- 8. 夥伴剛剛做了什麼 ---------- */
+#feelNote { position: fixed; left: 50%; top: 104px; z-index: 49; max-width: min(92vw, 440px); width: max-content; box-sizing: border-box;
+  padding: 8px 14px 8px 38px; border-radius: 14px; background: rgba(46, 38, 78, .94); color: #fff8e8; font-size: 14px; line-height: 1.45; text-align: left;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .28); opacity: 0; transform: translate(-50%, -10px); pointer-events: none; transition: opacity .22s, transform .22s; }
+#feelNote::before { content: "👥"; position: absolute; left: 12px; top: 7px; }
+#feelNote.feel-note-chat::before { content: "💬"; }
+/* 顯示時也不接點擊（pointer-events 一直是 none）：小條底下的按鈕、拖曳的格子要照常能用；按在小條的位置時 feel.js 會把它收掉 */
+#feelNote.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- 9. 亂猜要等一下 ---------- */
+/* 冷卻中：這一關的按鈕按不下去、整塊變淡；「詳細說明」還是可以打開 */
+#stage.feel-cool button, #stage.feel-cool [role="button"], #stage.feel-cool input, #stage.feel-cool select { pointer-events: none; }
+#stage.feel-cool > *:not(h2):not(h3):not(.stageGoal):not(details):not([class^="banner"]) { opacity: .45; filter: grayscale(.4); transition: opacity .2s, filter .2s; }
+#feelNote.feel-note-wait { background: rgba(120, 62, 30, .95); }
+#feelNote.feel-note-wait::before { content: "⏳"; }
+
+@media (prefers-reduced-motion: reduce) {
+  .feel-roll-up, .feel-roll-down { animation: none; }
+  #feelNote { transition: none; }
+}
+
