@@ -287,7 +287,7 @@ function showEnd() {
     <h2>序章通關</h2><p>通關時間 ${t}・用了 ${S.hints} 次提示</p>
     <p>你幫沙沙找到了刻刻鎮鐘樓的金沙。<br>第1章要和一位朋友各用一支手機，連線合作解謎。</p>
     ${next}${full ? '<br><a class="big sub" href="chapters.html">章節地圖</a>' : ''}<br><button class="big sub" id="again">重新開始</button>`);
-  if (full) recordCleared();
+  if (full) { recordCleared(); if (window.Stats) Stats.hit('clear'); }
   $('#again').onclick = reset;
   if ($('#signup')) $('#signup').onsubmit = submitEmail;
 }
@@ -341,7 +341,7 @@ function hint(fromSasa) {
   const lv = hintLevel[st] || 0;
   if (fromSasa && lv === 0 && !confirmHintShown) {
     confirmHintShown = true;
-    return say([['sasa_hi', '有卡住的話，點上面的「提示」我會告訴你。'], ['sasa_think', '不急，慢慢來。']]);
+    return say([['sasa_hi2', '有卡住的話，點上面的「提示」我會告訴你。'], ['sasa_think', '不急，慢慢來。']]);
   }
   const lines = HINTS[st];
   const text = lines[Math.min(lv, lines.length - 1)];
@@ -357,7 +357,7 @@ function screen(html) { $('#screenContent').innerHTML = html; $('#screen').class
 function hideScreen() { $('#screen').classList.add('hidden'); }
 
 function startScreen() {
-  screen(`<img src="assets/chars/sasa_hi.webp" alt="">
+  screen(`<img src="assets/chars/sasa_hi2.webp" alt="">
     <h2>時之沙漏・序章<br>沙沙的房間</h2>
     <p>刻刻鎮外的沙丘鎮，燈節夜。<br>你路過一扇亮著燈的窗，一隻小絨鼠探出頭來。</p>
     <p style="font-size:14px;opacity:.7">單人免費試玩・約 15 分鐘・進度會自動保存</p>
@@ -368,7 +368,7 @@ function startScreen() {
     if (!S.started) {
       S.started = true; save();
       say([
-        ['sasa_hi', '你好，旅人。可以進來一下嗎。'],
+        ['sasa_hi2', '你好，旅人。可以進來一下嗎。'],
         ['sasa_think', '今晚已經是第三次燈節夜了。時間一直回到同一個晚上。'],
         ['sasa_huh', '別人都不記得，只有我記得。大概因為我是夜貓子，整晚都醒著。'],
         ['sasa_think', '第一個晚上有人敲過我的窗，留下了東西。可是我那時在沙浴，沒看到是誰。'],
