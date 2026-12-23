@@ -18,7 +18,13 @@
 //  5. 換關進場（enter）：關卡往前一關時 #stage 整塊淡入上滑一次。
 //     換關回頂（top）：同時把畫面捲回最上面，新一關的標題和目標才看得到（不然會停在上一關捲到的位置）。
 //     一個人玩「同時看」時每格只有半個螢幕高，改成把關卡標題捲到最上面（頂列先讓出去），線索和機關才擠得進來。
+//     對準機關（aim）：手機上頂列＋場景圖＋標題就佔掉半個畫面，要按的東西常在畫面外。進到新的一關、開場劇情講完
+//     （對話框關掉）的那一刻，如果關卡框還有一截在畫面下面，就把畫面往下帶到剛好看得到整個關卡框；
+//     最多只帶到「關卡標題在畫面最上面」，標題和目標一定看得到。劇情還在講的時候不動（先看場景圖）；
+//     玩家自己捲過畫面就不動；一關只帶一次。真人看到的是滑過去，自動化環境（navigator.webdriver）是立刻到位
+//     （測試量座標才不會量到滑到一半的位置）；測試要驗滑動時在頁面程式執行前設 window.__feelGlide = true。
 //  6. 卡住提醒（nudge）：遊戲中畫面約 90 秒完全沒變化（計時數字不算）時，「💡 提示」按鈕輕輕晃動發光，畫面一有變化或按了提示就停。
+//     提示鈕不在畫面上（畫面捲下來了）時，另外用上方的小條講一聲「最上面有提示可以問」。
 //  7. 密碼輪用滑的（wheel）：在密碼輪（.wheel，裡面是 ▲、.v、▼）上按住上下滑，每滑過一格等於按一次 ▲／▼，數字跟著手指動；
 //     只按 ▲▼ 時新的數字也會滾進來。
 //  8. 夥伴剛剛做了什麼（note）：聊天欄（#chatLog）多出一行、而且不是自己剛剛的操作造成的 → 在畫面上方用小條顯示幾秒。
@@ -66,7 +72,7 @@
   const now = () => performance.now();
 
   // ---------- 開關 ----------
-  const opt = { type: true, talk: true, tap: true, keys: true, stamp: true, shake: true, enter: true, top: true, nudge: true, wheel: true, note: true, cool: true };
+  const opt = { type: true, talk: true, tap: true, keys: true, stamp: true, shake: true, enter: true, top: true, nudge: true, wheel: true, note: true, cool: true, aim: true };
   String(document.documentElement.dataset.feelOff || '').concat(' ', window.FeelOff || '').split(/[\s,]+/).forEach((k) => { if (k in opt) opt[k] = false; });
   // 真人模式：要不要攔「這句還沒顯示完」時的點擊。自動化環境預設不攔；window.__feelTap 可以強制開或關
   const realTap = () => (window.__feelTap != null ? !!window.__feelTap : !navigator.webdriver);
@@ -251,13 +257,51 @@
     setTimeout(() => { try { if (window.Sfx) Sfx.play('stamp'); } catch { /* 聲音失敗不影響遊戲 */ } }, calm() ? 0 : 130);
     stampTimer = setTimeout(() => { box.remove(); if (stampEl === box) stampEl = null; }, STAMP_MS);
   }
-  // 換關回頂。smooth＝慢慢捲（過關時）；一個人玩切換「同時看」時用立刻到位
-  function settle(smooth) {
-    const short = document.documentElement.classList.contains('soloFrame') && innerHeight <= 430;
-    let top = 0;
-    if (short) { const h = $('#stage h3, #stage h2'); if (h) top = Math.max(0, Math.round(h.getBoundingClientRect().top + scrollY - 8)); }
+  // ---------- 換關回頂＋對準機關 ----------
+  const AIM_GAP = 8;  // 標題上面、關卡框下面各留多少空隙
+  const AIM_MIN = 24; // 要帶的距離不到這麼多就不動（差一點點不值得動畫面）
+  const dialogOpen = () => { const d = $('#dialog'); return !!d && !d.classList.contains('hidden'); };
+  const shortFrame = () => document.documentElement.classList.contains('soloFrame') && innerHeight <= 430;
+  // 要不要用滑的：真人用滑的；自動化環境立刻到位（window.__feelGlide 可以強制開或關）
+  const glide = () => (window.__feelGlide != null ? !!window.__feelGlide : !navigator.webdriver) && !calm();
+  let aimWait = false;   // 這一關的開場劇情還在講，講完要對準一次
+  let userMoved = false; // 進這一關以後玩家自己捲過畫面了
+  let cmdTop = 0;        // 上一次叫畫面捲到哪裡
+  // 這一關該把畫面放在哪：回傳要捲到的位置（0＝最上面）
+  function aimTop() {
+    const st = $('#stage'), h = $('#stage h3, #stage h2');
+    if (!st || !h || st.offsetParent === null) return 0;
+    // 換關進場動畫（feel-enter）播到一半時整塊關卡還往下偏幾 px：量到的位置要扣掉，不然動畫播完標題會被切掉一點
+    const app = $('#app'), z = (app && app.currentCSSZoom) || 1, tr = getComputedStyle(st).translate;
+    const off = scrollY - (tr && tr !== 'none' ? (parseFloat(tr.split(' ')[1]) || 0) * z : 0);
+    const cap = Math.max(0, Math.round(h.getBoundingClientRect().top + off - AIM_GAP)); // 標題在最上面
+    if (shortFrame()) return cap;
+    if (!opt.aim) return 0;
+    const need = Math.ceil(st.getBoundingClientRect().bottom + off + AIM_GAP - innerHeight); // 剛好看得到整個關卡框
+    return need < AIM_MIN ? 0 : Math.min(need, cap);
+  }
+  function go(top, smooth) {
+    cmdTop = top;
     if (Math.abs(scrollY - top) < 4) return;
-    try { scrollTo({ top, behavior: smooth && !calm() ? 'smooth' : 'auto' }); } catch { scrollTo(0, top); }
+    try { scrollTo({ top, behavior: smooth && glide() ? 'smooth' : 'auto' }); } catch { scrollTo(0, top); }
+  }
+  // 把畫面放回這一關該在的位置。smooth＝用滑的（過關時）；一個人玩切換「同時看」時用立刻到位
+  function settle(smooth) {
+    go(dialogOpen() && !shortFrame() ? 0 : aimTop(), smooth);
+  }
+  // 進到新的一關（過關、剛開始、重新整理接回來）
+  function enterStage(smooth) {
+    userMoved = false;
+    aimWait = dialogOpen();
+    settle(smooth);
+  }
+  // 開場劇情講完：對準一次
+  function afterStory() {
+    if (!aimWait || dialogOpen()) return;
+    aimWait = false;
+    if (userMoved || !opt.top) return;
+    const top = aimTop();
+    if (top - cmdTop >= AIM_MIN) go(top, true);
   }
   function initStages() {
     const bar = $('#stageBar'), stage = $('#stage');
@@ -271,10 +315,23 @@
       if (best >= 0 && done === best + 1) {
         if (opt.stamp && done < total) stamp();
         if (opt.enter && stage && !calm() && cssReady()) replay(stage, 'feel-enter', 450);
-        if (opt.top) settle(true);
-      }
+        if (opt.top) enterStage(true);
+      } else if (best < 0 && total && opt.top) enterStage(false); // 第一次畫出關卡（剛開始，或重新整理接回來）
+      // 一口氣跳好幾關、或退回去（斷線接回、同一間重來）：畫面已經是另一關，位置要重新對，但不蓋章、不播進場。
+      // 一個人玩「同時看」特別需要：格子變矮時如果這一格還停在上一關的版面，可能短到捲不到位，等新的一關畫出來要再對一次。
+      else if (best >= 0 && done !== best && opt.top) enterStage(false);
       best = done; // 換房間重來時格數會變少，跟著退回去
     }).observe(bar, { childList: true, subtree: true, attributes: true });
+    if (best >= 0 && opt.top) enterStage(false); // feel.js 比遊戲開始還晚到：現在補對一次
+    // 開場劇情講完（對話框關掉）→ 對準機關
+    const dlgEl = $('#dialog');
+    if (dlgEl) new MutationObserver(afterStory).observe(dlgEl, { attributes: true, attributeFilter: ['class'] });
+    // 玩家自己捲過畫面（滾輪、手指拖超過一小段、方向鍵）就不再幫他對
+    let ty = null;
+    addEventListener('wheel', () => { userMoved = true; }, { passive: true });
+    addEventListener('touchstart', (e) => { ty = e.touches.length === 1 ? e.touches[0].clientY : null; }, { passive: true });
+    addEventListener('touchmove', (e) => { if (ty != null && e.touches[0] && Math.abs(e.touches[0].clientY - ty) > 12) userMoved = true; }, { passive: true });
+    addEventListener('keydown', (e) => { if (/^(PageDown|PageUp|ArrowDown|ArrowUp|Home|End)$/.test(e.key)) userMoved = true; });
   }
 
   // ===================== 3. 答錯抖一下 =====================
@@ -347,6 +404,9 @@
         const dlgEl = $('#dialog');
         if (!opt.nudge || calm() || !cssReady() || hint.offsetParent === null || (dlgEl && !dlgEl.classList.contains('hidden')) || /通關/.test(stage.textContent)) return arm();
         hint.classList.add('feel-nudge');
+        // 提示鈕在最上面那一列，畫面捲下來以後看不到它在晃：改用上方的小條講一聲
+        const r = hint.getBoundingClientRect();
+        if (opt.note && (r.bottom < 4 || r.top > innerHeight - 4)) note('卡住的話，畫面最上面有「💡 提示」可以問。', false, 'tip', 5200);
       }, idleMs());
     };
     new MutationObserver(() => { const s = sig(); if (s !== last) { last = s; arm(); } }).observe(stage, { childList: true, subtree: true, characterData: true });
@@ -403,6 +463,23 @@
   const NOTE_MS = 3600;        // 小條最少顯示多久（字多會再久一點）
   const NOTE_OWN_MS = 700;     // 這麼久以內自己碰過畫面＝這行是自己的操作造成的，不用再提示
   let noteEl = null, noteTimer = 0;
+  // 自己這邊送出的系統訊息：在連線層的 Net.set 外面包一層，記下文字，聊天欄多出同一行時就知道是自己造成的。
+  // 光看「700ms 內自己碰過畫面」不夠：要按住才動的機關（按住 700ms 以上才算數）、慢慢拖過去才放手的東西，
+  // 訊息出現時離按下去早就超過 700ms，會被當成夥伴做的——自己的畫面多跳一條，還把「等幾秒再試」那條蓋掉。
+  // （各章的 chatSys 包不到：章節程式整份包在 { } 裡，裡面呼叫的是區塊內的那一個。夥伴送的訊息不會經過這一頁的 Net.set。）
+  const ownSys = []; // { text, at }
+  function watchOwnSys() {
+    let N; try { N = Net; } catch { return; } // 序章沒有連線層
+    if (!N || typeof N.set !== 'function' || N.set.feelOwn) return;
+    const orig = N.set;
+    const w = function (key, val) {
+      try { if (val && val.who === 'sys' && typeof val.text === 'string' && String(key).startsWith('msg_')) { ownSys.push({ text: val.text.trim(), at: now() }); if (ownSys.length > 20) ownSys.shift(); } } catch { /* 記不到就照舊只看時間 */ }
+      return orig.apply(this, arguments);
+    };
+    w.feelOwn = true; N.set = w;
+  }
+  // 一則自己送的訊息只認一行：夥伴之後做了一模一樣的事（同一句話）還是要提示
+  const isOwnSys = (text) => { const i = ownSys.findIndex((o) => o.text === text && now() - o.at < 5000); if (i < 0) return false; ownSys.splice(i, 1); return true; };
   function note(text, chat, kind, ms) {
     if (!text || !cssReady()) return;
     if (!noteEl) {
@@ -417,7 +494,7 @@
         if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) noteEl.classList.remove('on');
       }, true);
     }
-    noteEl.textContent = text; noteEl.classList.toggle('feel-note-chat', !!chat); noteEl.classList.toggle('feel-note-wait', kind === 'wait');
+    noteEl.textContent = text; noteEl.classList.toggle('feel-note-chat', !!chat); noteEl.classList.toggle('feel-note-wait', kind === 'wait'); noteEl.classList.toggle('feel-note-tip', kind === 'tip');
     // 上面那條一般提示（#toast）還在的話排在它下面，不要疊在一起
     const t = $('#toast'), app = $('#app'), z = (app && app.currentCSSZoom) || 1;
     const tr = t && !t.classList.contains('hidden') ? t.getBoundingClientRect() : null; // #toast 是 fixed，不能用 offsetParent 判斷看不看得到
@@ -434,21 +511,23 @@
     new MutationObserver(arm).observe(game, { attributes: true, attributeFilter: ['class'] }); arm();
     const touched = () => { lastTouch = now(); };
     document.addEventListener('pointerdown', touched, true); document.addEventListener('keydown', touched, true);
+    watchOwnSys();
     new MutationObserver(() => {
       const rows = log.children, n = rows.length, last = rows[n - 1], text = last ? last.textContent.trim() : '';
       const fresh = (n > count || (n === count && n >= 40)) && !!text && text !== lastText;
       count = n; lastText = text;
+      const sys = !!last && last.classList.contains('muted'), body = sys ? text.replace(/^・/, '') : text;
+      const mine = fresh && sys && isOwnSys(body); // 先對掉自己送的那一則（就算下面因為別的原因不提示，也不要留著誤認下一行）
       if (!fresh || now() < armedAt || !opt.note) return;
       if (document.documentElement.classList.contains('soloFrame') || last.classList.contains('me')) return;
-      const sys = last.classList.contains('muted');
-      if (sys && now() - lastTouch < NOTE_OWN_MS) return;
-      note(sys ? text.replace(/^・/, '') : text, !sys);
+      if (sys && (mine || now() - lastTouch < NOTE_OWN_MS)) return;
+      note(body, !sys);
     }).observe(log, { childList: true });
   }
 
   // ===================== 對外介面 =====================
   window.Feel = {
-    version: '20261223',
+    version: '20261223c',
     get typing() { return typing(); },
     get cooling() { return cooling(); },
     finish,

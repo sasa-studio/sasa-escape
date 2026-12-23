@@ -74,6 +74,13 @@
 /* 直的滑動交給密碼輪（不捲頁面）；數字跟著手指動，放開彈回 */
 #stage .wheel { touch-action: pan-x pinch-zoom; }
 #stage .wheel .v { cursor: ns-resize; }
+/* ▲▼ 只有 26px 高，手指常按不準。外觀不變，可按的範圍往外多 8px、往數字那邊多半格：
+   數字的上半＝▲、下半＝▼，整個輪子從上到下都按得到（一顆約 70px 高）。
+   z-index 讓這塊範圍壓在數字（滾動動畫中會自成一層）上面，連按才不會漏。 */
+#stage .wheel > button[data-d] { position: relative; }
+#stage .wheel > button[data-d]::after { content: ""; position: absolute; left: -3px; right: -3px; z-index: 1; }
+#stage .wheel > button[data-d="1"]::after { top: -11px; bottom: -37px; }
+#stage .wheel > button[data-d="-1"]::after { top: -37px; bottom: -11px; }
 .feel-roll-up { animation: feel-roll-up .2s ease-out; }
 .feel-roll-down { animation: feel-roll-down .2s ease-out; }
 @keyframes feel-roll-up { from { transform: translateY(60%); opacity: .25; } }
@@ -94,6 +101,7 @@
 #stage.feel-cool > *:not(h2):not(h3):not(.stageGoal):not(details):not([class^="banner"]) { opacity: .45; filter: grayscale(.4); transition: opacity .2s, filter .2s; }
 #feelNote.feel-note-wait { background: rgba(120, 62, 30, .95); }
 #feelNote.feel-note-wait::before { content: "⏳"; }
+#feelNote.feel-note-tip::before { content: "💡"; }
 
 @media (prefers-reduced-motion: reduce) {
   .feel-roll-up, .feel-roll-down { animation: none; }
