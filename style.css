@@ -5,6 +5,8 @@ button { font: inherit; cursor: pointer; }
 /* 行高固定 1.4：沒寫的話各家字型不一樣高（Mac／iPhone 的蘋方每行是字級的 1.4 倍；測試用的 Linux 字型中文 1.35、純英數 1.15），
    同一關在 iPhone 上會比測試量到的高 6～7px，「第一屏放不放得下」就量不準。固定後蘋果裝置上不變，其他裝置跟著一致。 */
 #app { position: relative; max-width: 960px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; line-height: 1.4; }
+/* 答錯時關卡會左右抖一下（common/feel.css），畫面窄的時候會抖出右邊，不要讓整頁跟著變寬 */
+@media (max-width: 976px) { #app { overflow-x: clip; } }
 .hidden { display: none !important; }
 
 #topbar { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; color: #fff3d6; }
@@ -74,7 +76,9 @@ button { font: inherit; cursor: pointer; }
 @keyframes shake { 25% { transform: translateX(-8px) } 75% { transform: translateX(8px) } }
 .shine { animation: pulse 1s infinite; }
 
-#toast { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); background: #3a2e2a; color: #fff8e8; padding: 8px 16px; border-radius: 20px; z-index: 50; font-size: 15px; }
+/* 用 left: 50% 置中的東西預設最寬只有半個畫面，手機上一句話會被擠成三、四行：寬度照文字走，最寬到畫面兩邊各留 12px。
+   只給人看、不接手指（pointer-events: none）：它會蓋在機關上兩秒，底下的格子照樣要按得到、滑得過去。 */
+#toast { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(calc(100vw - 24px), 520px); background: #3a2e2a; color: #fff8e8; padding: 8px 16px; border-radius: 20px; z-index: 50; font-size: 15px; text-align: center; pointer-events: none; }
 
 @media (max-width: 600px) {
   #dlgFace { width: 64px; height: 64px; }

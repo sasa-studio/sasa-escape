@@ -23,6 +23,7 @@
 //     最多只帶到「關卡標題在畫面最上面」，標題和目標一定看得到。劇情還在講的時候不動（先看場景圖）；
 //     玩家自己捲過畫面就不動；一關只帶一次。真人看到的是滑過去，自動化環境（navigator.webdriver）是立刻到位
 //     （測試量座標才不會量到滑到一半的位置）；測試要驗滑動時在頁面程式執行前設 window.__feelGlide = true。
+//     一個人玩時最下面會多一條「紀錄」，剛好蓋在關卡框底部的按鈕上：它冒出來時再多帶一點點，讓按鈕露在它上面。
 //  6. 卡住提醒（nudge）：遊戲中畫面約 90 秒完全沒變化（計時數字不算）時，「💡 提示」按鈕輕輕晃動發光，畫面一有變化或按了提示就停。
 //     提示鈕不在畫面上（畫面捲下來了）時，另外用上方的小條講一聲「最上面有提示可以問」。
 //  7. 密碼輪用滑的（wheel）：在密碼輪（.wheel，裡面是 ▲、.v、▼）上按住上下滑，每滑過一格等於按一次 ▲／▼，數字跟著手指動；
@@ -32,6 +33,12 @@
 //  9. 亂猜要等一下（cool）：只有幾個選項、可以一個一個試的關（各章自己標，見下一行），答錯後這一關的按鈕會暫停幾秒
 //     （同一關第 1 次 2 秒、第 2 次 4 秒、之後 6 秒），上方提示「先跟夥伴確認一下」。換關就歸零。
 //     只擋真人的點擊；程式呼叫的 .click() 不擋。哪幾關要等：該章 index.html 的 <html data-feel-guess="1 4">（關卡編號）。
+// 10. 點到一半畫面重畫也算（keep）：手指按下到放開之間夥伴剛好動了一下，整關重畫、底下的按鈕換成新的一顆，
+//     電腦的滑鼠和 iPhone 會把這一下吃掉（看起來就是點了沒反應）。放開時新的那一顆還在手指底下，就補按一次。
+// 11. 拖機關不選字（nosel）：電腦上用滑鼠按住機關拖，手一滑過旁邊的字，瀏覽器會把字反白一大片
+//     （Safari 只要拖過字就會；Chrome 是剛點過對話框、或從圖片和空白處按下去的時候會）。
+//     這一下不是從字上面按下去的（按在機關、圖片、空白處，或機關抓住了指標）就不讓它開始選字，原本反白的字也放掉；
+//     從字上面按下去照常可以選，輸入框不受影響。
 //
 // ── 怎麼關掉或調整 ──────────────────────────────────────────────────
 //  ・整頁關掉某幾項：<html data-feel-off="talk tap">（空白分隔開關名字），或在 feel.js 載入前設 window.FeelOff = 'talk tap'。
@@ -45,6 +52,7 @@
 //  Feel.stamp(文字)      蓋一個大字章（不給文字就是「解開了！」）；各章想在別的時機慶祝可以自己呼叫
 //  Feel.shake(元素, 種類)  讓某個元素抖一下；種類 'small' 是小抖。不給元素就抖目前的關卡畫面
 //  Feel.settle(慢慢捲)   把畫面捲回這一關的開頭（一個人玩切換「同時看」時 polish.js 會呼叫）
+//  Feel.makeRoom()      最下面的「紀錄」冒出來或變高了，多捲一點讓關卡框露在它上面（一個人玩，polish.js 會呼叫）
 //  Feel.voiceOf(名字)     這個角色說話聲的音高（Hz）
 //  Feel.note(文字, 是聊天)  在畫面上方顯示一個幾秒的小條（各章想自己提示夥伴的動作時可以呼叫）
 //  Feel.set(名字, 開關)   開關某個效果；Feel.opt 是目前的開關表
@@ -72,7 +80,7 @@
   const now = () => performance.now();
 
   // ---------- 開關 ----------
-  const opt = { type: true, talk: true, tap: true, keys: true, stamp: true, shake: true, enter: true, top: true, nudge: true, wheel: true, note: true, cool: true, aim: true };
+  const opt = { type: true, talk: true, tap: true, keys: true, stamp: true, shake: true, enter: true, top: true, nudge: true, wheel: true, note: true, cool: true, aim: true, keep: true, nosel: true };
   String(document.documentElement.dataset.feelOff || '').concat(' ', window.FeelOff || '').split(/[\s,]+/).forEach((k) => { if (k in opt) opt[k] = false; });
   // 真人模式：要不要攔「這句還沒顯示完」時的點擊。自動化環境預設不攔；window.__feelTap 可以強制開或關
   const realTap = () => (window.__feelTap != null ? !!window.__feelTap : !navigator.webdriver);
@@ -267,6 +275,17 @@
   let aimWait = false;   // 這一關的開場劇情還在講，講完要對準一次
   let userMoved = false; // 進這一關以後玩家自己捲過畫面了
   let cmdTop = 0;        // 上一次叫畫面捲到哪裡
+  let cmdAt = -1e4;      // 什麼時候叫的（滑過去要一小段時間）
+  const GLIDE_MS = 900;  // 滑過去最久抓這麼久
+  let browsing = false;  // 進這一關以後玩家真的把頁面捲到別處看過（在機關上拖曳不算，那不會捲動頁面）
+  let pressed = false, roomOwed = false; // 手指還按著；放開後要補做一次 makeRoom
+  // 一個人玩時貼在畫面最下面的那一條「紀錄」佔多高（沒有就是 0；樣式在 polish.css 的 .soloHasLog）
+  function logStrip() {
+    const c = document.documentElement.classList;
+    if (!c.contains('soloHasLog') || c.contains('soloOther')) return 0;
+    const box = $('#chat');
+    return box && !box.classList.contains('open') ? Math.ceil(box.getBoundingClientRect().height) : 0;
+  }
   // 這一關該把畫面放在哪：回傳要捲到的位置（0＝最上面）
   function aimTop() {
     const st = $('#stage'), h = $('#stage h3, #stage h2');
@@ -277,11 +296,11 @@
     const cap = Math.max(0, Math.round(h.getBoundingClientRect().top + off - AIM_GAP)); // 標題在最上面
     if (shortFrame()) return cap;
     if (!opt.aim) return 0;
-    const need = Math.ceil(st.getBoundingClientRect().bottom + off + AIM_GAP - innerHeight); // 剛好看得到整個關卡框
+    const need = Math.ceil(st.getBoundingClientRect().bottom + off + AIM_GAP + logStrip() - innerHeight); // 剛好看得到整個關卡框
     return need < AIM_MIN ? 0 : Math.min(need, cap);
   }
   function go(top, smooth) {
-    cmdTop = top;
+    cmdTop = top; cmdAt = performance.now();
     if (Math.abs(scrollY - top) < 4) return;
     try { scrollTo({ top, behavior: smooth && glide() ? 'smooth' : 'auto' }); } catch { scrollTo(0, top); }
   }
@@ -289,9 +308,18 @@
   function settle(smooth) {
     go(dialogOpen() && !shortFrame() ? 0 : aimTop(), smooth);
   }
+  // 最下面的「紀錄」冒出來了，會蓋住關卡框底部的按鈕：多帶一點點，讓按鈕露在它上面。
+  // 玩家自己捲到別處看過就不動；手指還按著時等放開再說。
+  function makeRoom() {
+    if (pressed) { roomOwed = true; return; }
+    roomOwed = false;
+    if (!opt.top || !opt.aim || browsing || dialogOpen() || shortFrame()) return;
+    const top = aimTop(), gliding = performance.now() - cmdAt < GLIDE_MS;
+    if (top > (gliding ? Math.max(cmdTop, scrollY) : scrollY) + 3) go(top, true); // 只往下讓，不往回拉
+  }
   // 進到新的一關（過關、剛開始、重新整理接回來）
   function enterStage(smooth) {
-    userMoved = false;
+    userMoved = browsing = false;
     aimWait = dialogOpen();
     settle(smooth);
   }
@@ -326,12 +354,16 @@
     // 開場劇情講完（對話框關掉）→ 對準機關
     const dlgEl = $('#dialog');
     if (dlgEl) new MutationObserver(afterStory).observe(dlgEl, { attributes: true, attributeFilter: ['class'] });
+    addEventListener('pointerdown', () => { pressed = true; }, true);
+    ['pointerup', 'pointercancel'].forEach((n) => addEventListener(n, () => { pressed = false; if (roomOwed) setTimeout(makeRoom, 0); }, true));
     // 玩家自己捲過畫面（滾輪、手指拖超過一小段、方向鍵）就不再幫他對
     let ty = null;
-    addEventListener('wheel', () => { userMoved = true; }, { passive: true });
+    addEventListener('wheel', () => { userMoved = browsing = true; }, { passive: true });
+    addEventListener('scroll', () => { if (ty != null && performance.now() - cmdAt > GLIDE_MS) browsing = true; }, { passive: true });
+    ['touchend', 'touchcancel'].forEach((n) => addEventListener(n, (e) => { if (!e.touches.length) ty = null; }, { passive: true }));
     addEventListener('touchstart', (e) => { ty = e.touches.length === 1 ? e.touches[0].clientY : null; }, { passive: true });
     addEventListener('touchmove', (e) => { if (ty != null && e.touches[0] && Math.abs(e.touches[0].clientY - ty) > 12) userMoved = true; }, { passive: true });
-    addEventListener('keydown', (e) => { if (/^(PageDown|PageUp|ArrowDown|ArrowUp|Home|End)$/.test(e.key)) userMoved = true; });
+    addEventListener('keydown', (e) => { if (/^(PageDown|PageUp|ArrowDown|ArrowUp|Home|End)$/.test(e.key)) userMoved = browsing = true; });
   }
 
   // ===================== 3. 答錯抖一下 =====================
@@ -525,15 +557,115 @@
     }).observe(log, { childList: true });
   }
 
+  // ===================== 10. 點到一半畫面重畫也算 =====================
+  // 各章每次同步都把整個關卡重畫（innerHTML），按下去的那顆按鈕可能在放開之前就被換掉了。瀏覽器的規則是「按下和放開要在同一個元素上才算點擊」，
+  // 所以電腦的滑鼠、iPhone 都會把這一下丟掉；Android 是放開時才找元素，照樣算數。兩個人同時動手的關最容易遇到。
+  // 做法：記住按下去的是哪一顆，放開時它不在畫面上了、同一個位置是重畫後的同一顆，就等一下看瀏覽器有沒有自己送出點擊，沒有才補按。
+  // 按住、拖、擦的機關（data-hold、data-piece、data-rub……，或抓住指標的）本來就接得下去，不歸這裡管。
+  const KEEP_MS = 60; // 等瀏覽器自己的點擊多久
+  function initKeep() {
+    const st = $('#stage'); if (!st) return;
+    let d = null, done = null; // 按住中的那一顆；剛剛補按過的那一顆（瀏覽器的點擊如果晚到，不要算兩次）
+    const hit = (t) => {
+      if (!(t instanceof Element) || !st.contains(t) || t.closest('[data-hold], [data-piece], [data-rub], [data-paint]')) return null;
+      for (let el = t; el && el !== st; el = el.parentElement) if (el.matches('button, [role="button"], [data-slot]') || typeof el.onclick === 'function') return el;
+      return null;
+    };
+    // 是不是同一顆：同一關、同樣的標籤與代號；沒有代號的看它是同類裡的第幾個
+    const keyOf = (el) => {
+      const same = el.id || Object.keys(el.dataset || {}).length ? [] : [...st.querySelectorAll(el.tagName)];
+      return [stageNo(), el.tagName, el.id, JSON.stringify({ ...el.dataset }), same.indexOf(el), same.length].join('|');
+    };
+    document.addEventListener('pointerdown', (e) => {
+      d = done = null;
+      const el = opt.keep && !e.button ? hit(e.target) : null;
+      if (el) d = { id: e.pointerId, el, key: keyOf(el), x: e.clientX, y: e.clientY, at: now() };
+    }, true);
+    document.addEventListener('pointercancel', () => { d = null; }, true);
+    document.addEventListener('pointerup', (e) => {
+      const p = d; d = null;
+      if (!p || e.pointerId !== p.id || p.el.isConnected || now() - p.at > 800 || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 12) return;
+      if (st.hasPointerCapture && st.hasPointerCapture(e.pointerId)) return;
+      const find = () => { const el = hit(document.elementFromPoint(e.clientX, e.clientY)); return el && !el.disabled && keyOf(el) === p.key ? el : null; };
+      if (!find()) return;
+      let came = false; // 瀏覽器自己送的，或別的程式已經補按過（common/fx.js 也會補滑鼠的那一下），都算有，不要再按一次
+      const see = (ev) => { const el = hit(ev.target); if (el && keyOf(el) === p.key) came = true; };
+      document.addEventListener('click', see, true);
+      setTimeout(() => {
+        document.removeEventListener('click', see, true);
+        const el = came || cooling() ? null : find();
+        if (!el) return;
+        done = { key: p.key, until: now() + 600 };
+        el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, detail: 1, clientX: e.clientX, clientY: e.clientY })); // detail 1：和真的點一下一樣（0 是鍵盤）
+      }, KEEP_MS);
+    }, true);
+    document.addEventListener('click', (e) => {
+      if (!done || !e.isTrusted) return;
+      const el = hit(e.target), late = now() < done.until && el && keyOf(el) === done.key;
+      done = null;
+      if (late) { e.stopImmediatePropagation(); e.preventDefault(); }
+    }, true);
+  }
+
+  // ===================== 11. 拖機關不選字 =====================
+  // 電腦上按住機關拖的時候，各章的寫法是把指標交給關卡外框（setPointerCapture），Chrome 會從關卡最上面一路反白到游標；
+  // Safari 更寬：不管從什麼東西按下去（連 user-select: none 的也算），滑鼠只要拖過字就選起來，手一拖過頭旁邊就反白。
+  // 所以只有「從字上面按下去」才讓它選字：按在能按能拖的東西、圖片、空白處，或有東西抓住了指標，就擋掉選字的開頭（selectstart）。
+  // 想把線索複製給夥伴的人從字上面開始拖還是可以；輸入框一律不管。
+  const NOSEL = 'button, [role="button"], [role="slider"], svg, canvas, [data-piece], [data-slot], [data-fx], [data-rub], [data-paint], [data-hold], .wheel';
+  function initNoSel() {
+    let block = false;
+    const TYPING = 'input, textarea, select, [contenteditable]';
+    // 用 composedPath()：有的關按下去的當下就整關重畫，輪到這裡時 e.target 已經不在頁面上，往上找會斷掉
+    const pathOf = (e) => ((e.composedPath && e.composedPath()) || []).filter((n) => n instanceof Element);
+    const onCtl = (e) => {
+      const path = pathOf(e);
+      if (!path.length || path.some((el) => el.matches(TYPING))) return false;
+      // 游標是手指或抓取的地方（各章的機關都有設）、或本來就標了不能選字的地方，按下去不是要選字
+      //（Safari 連按在 user-select: none 的東西上都會開始選旁邊的字）
+      const cs = getComputedStyle(path[0]);
+      if (cs.userSelect === 'none' || cs.webkitUserSelect === 'none' || /^(pointer|grab|grabbing|move|crosshair|none|cell|all-scroll|[a-z]+-resize)$/.test(cs.cursor)) return true;
+      for (const el of path) {
+        if (el === document.body || el.id === 'stage') break; // 關卡外框自己掛的不算，不然整關的字都不能選
+        // 各章常把格子、拼圖片做成 div 再掛 onclick／onpointerdown；要用手指拖的地方會設 touch-action
+        if (el.matches(NOSEL) || typeof el.onclick === 'function' || typeof el.onpointerdown === 'function') return true;
+        const ta = getComputedStyle(el).touchAction;
+        if (ta && ta !== 'auto' && ta !== 'manipulation') return true;
+      }
+      // 滑鼠沒按在字上（空白處、圖片、外框）：也不是要選字，不然從機關旁邊的空隙按下去、一拖過字又是整片反白。
+      // 手指不用管：手指拖不會選字，長按空白處也不會
+      return e.pointerType !== 'touch' && ![...path[0].childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim());
+    };
+    // 擋下來的這一下，順手把原本反白的字放掉：平常點別的地方反白就會消失，擋掉 selectstart 之後瀏覽器不會自己做。
+    // 只管滑鼠左鍵（右鍵要留著給「複製」；手指碰別的地方是要捲動，選到一半的字不要動它）
+    const drop = (e) => {
+      if (e.button !== 0 || e.pointerType === 'touch') return;
+      const s = getSelection(), a = document.activeElement;
+      if (s && !s.isCollapsed && !(a && a.matches && a.matches(TYPING))) s.removeAllRanges();
+    };
+    // 先在最前面看按在哪；等各關自己的 pointerdown 跑完（冒泡到 window）再看有沒有東西抓住了指標
+    addEventListener('pointerdown', (e) => { block = opt.nosel && onCtl(e); if (block) drop(e); }, true);
+    addEventListener('pointerdown', (e) => {
+      if (!opt.nosel || block) return;
+      const path = pathOf(e);
+      block = !path.some((el) => el.matches(TYPING)) && path.some((el) => el.hasPointerCapture(e.pointerId));
+      if (block) drop(e);
+    });
+    const free = () => { block = false; };
+    addEventListener('pointerup', free, true); addEventListener('pointercancel', free, true);
+    document.addEventListener('selectstart', (e) => { if (block) e.preventDefault(); });
+  }
+
   // ===================== 對外介面 =====================
   window.Feel = {
-    version: '20261223c',
+    version: '20261224b',
     get typing() { return typing(); },
     get cooling() { return cooling(); },
     finish,
     stamp,
     shake,
     settle,
+    makeRoom,
     note,
     voiceOf,
     opt,
@@ -546,7 +678,7 @@
   };
 
   function init() {
-    initDialog(); initStages(); wrapSfx(); initNudge(); initWheels(); initNote(); initCool();
+    initDialog(); initStages(); wrapSfx(); initNudge(); initWheels(); initNote(); initCool(); initKeep(); initNoSel();
     // iOS Safari 要有 touchstart 監聽，按下時的 :active 樣式（按壓回饋）才會即時出現
     document.addEventListener('touchstart', () => {}, { passive: true });
   }
