@@ -1,0 +1,128 @@
+/* 時之沙漏 序章專用樣式：拖、滑、照、搖與場景動態（配合 prologue-fx.js、game.js）
+   在 style.css 之後載入。style.css 是 24 章共用的基礎樣式，序章的新東西一律寫在這裡。
+   新的 class／id 一律用 pl 開頭，避免撞到各章與共用手感層（feel-）的名字。
+   動畫只動 transform／opacity；最下面統一處理 prefers-reduced-motion。 */
+
+/* ---------- 場景外框與動態層 ---------- */
+#plSceneBox { position: relative; }
+#plFx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+@media (max-width: 600px) and (orientation: portrait) {
+  /* 手機直式：場景比螢幕寬、可左右滑（style.css），外框要跟著場景一樣寬，動態層才對得上 */
+  #plSceneBox { width: max-content; }
+}
+
+/* ---------- 1. 拖道具 ---------- */
+#inventory .item { touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; transition: opacity .12s; }
+#inventory .item img { -webkit-user-drag: none; pointer-events: none; }
+#inventory .item.plLifted { opacity: .35; }
+#inventory .item.plOver { background: #ffe9a0; box-shadow: 0 0 0 3px #fff6b0, 0 0 14px 4px rgba(255, 214, 74, .8); transform: scale(1.08); }
+body.plDragging, body.plDragging * { cursor: grabbing !important; }
+/* 跟著手指的複本：掛在 body，60×60，中心對準手指；觸控時圖浮到手指上方才看得到 */
+.plGhost { position: fixed; left: 0; top: 0; width: 60px; height: 60px; z-index: 70; pointer-events: none; will-change: transform; }
+.plGhost img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, .35)); transform: scale(1.1) rotate(-6deg); transition: transform .14s ease-out; }
+.plGhost.plTouch img { transform: translateY(-34px) scale(1.25) rotate(-6deg); }
+.plGhost.plOnTarget img { transform: scale(1.3) rotate(0deg); filter: drop-shadow(0 0 8px #fff6b0) drop-shadow(0 6px 6px rgba(0, 0, 0, .35)); }
+.plGhost.plTouch.plOnTarget img { transform: translateY(-34px) scale(1.45) rotate(0deg); }
+.plGhost.plBack img { transform: scale(1) rotate(0deg); }
+/* 拖的時候：能放的地方淡淡亮起來，手指底下那一個最亮 */
+body.plDragging #scene .hot rect, body.plDragging #scene .hot circle, body.plDragging #scene .hot ellipse { stroke: rgba(255, 246, 176, .55); fill: rgba(255, 246, 176, .07); stroke-dasharray: 3 9; stroke-linecap: round; }
+body.plDragging #scene .hot.plOver rect, body.plDragging #scene .hot.plOver circle, body.plDragging #scene .hot.plOver ellipse { stroke: #fff6b0; stroke-dasharray: none; fill: rgba(255, 246, 176, .3); }
+body.plDragging #scene .hot.plOver image { filter: brightness(1.12) drop-shadow(0 0 8px #fff6b0); }
+
+/* ---------- 2. 密碼輪：可以上下滑的滾筒 ---------- */
+/* 小窗比一格高，上下各露出一點鄰居，看得出「這是可以滾的」 */
+.plWheel { position: relative; overflow: hidden; touch-action: none; cursor: ns-resize; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.wheel .v.plWheel { height: 84px; }
+.sym.plWheel { height: 84px; padding: 0; display: inline-flex; align-items: center; justify-content: center; vertical-align: top; font-weight: 700; }
+.plStrip { position: relative; display: block; width: 100%; height: 52px; line-height: 52px; text-align: center; pointer-events: none; will-change: transform; }
+.plStrip::before, .plStrip::after { content: attr(data-prev); position: absolute; left: 0; right: 0; height: 52px; opacity: .45; }
+.plStrip::before { bottom: 100%; }
+.plStrip::after { content: attr(data-next); top: 100%; }
+/* 滾筒的立體感：上下暗、中間亮 */
+.plWheel::after { content: ""; position: absolute; inset: 0; border-radius: 7px; pointer-events: none; background: linear-gradient(rgba(58, 46, 42, .5), rgba(58, 46, 42, 0) 32%, rgba(58, 46, 42, 0) 68%, rgba(58, 46, 42, .5)); }
+.plWheel:focus-visible { outline: 3px solid #7fc8d8; outline-offset: 2px; }
+.wheel button { min-height: 40px; touch-action: manipulation; }
+.plTip { margin: 0 0 4px; text-align: center; font-size: 14px; opacity: .7; }
+
+/* ---------- 3. 手電筒照床底 ---------- */
+/* 一塊全黑的床底；光圈的位置是 --plx／--ply（prologue-fx.js 的 beam 寫進來）。暗幕畫在 ::after，床底的東西在它下面。 */
+.plDark { position: relative; height: 176px; margin: 6px 0 8px; border: 4px solid #3a2e2a; border-radius: 14px; overflow: hidden; background: linear-gradient(#4a3324, #6b4630 70%, #7a543a);
+  touch-action: none; cursor: crosshair; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; --plx: -200px; --ply: 50%; }
+/* 沒照到的地方要完全不透光（不然箱子的輪廓會透出來，就不用找了） */
+.plDark::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: #0d0705; }
+.plDark.plLit::after { background: radial-gradient(circle at var(--plx) var(--ply), rgba(255, 236, 170, .2) 0, rgba(255, 236, 170, .08) 38px, #0d0705 62px); }
+.plDark.plFound::after { background: radial-gradient(circle at var(--plx) var(--ply), rgba(255, 236, 170, .22) 0, rgba(255, 236, 170, .1) 60px, rgba(13, 7, 5, .9) 110px); }
+.plDark:focus-visible { outline: 3px solid #7fc8d8; outline-offset: 2px; }
+/* 床底下的東西：床板的影子、灰塵球、米米掉的瓜子殼（一路掉到箱子那邊）、沙沙掉的毛、箱子 */
+.plDark .plSlat { position: absolute; left: 0; right: 0; top: 0; height: 22px; background: repeating-linear-gradient(90deg, #3a2618 0 46px, #2e1d12 46px 50px); }
+.plDark .plDust { position: absolute; width: 30px; height: 20px; border-radius: 50%; background: radial-gradient(closest-side, rgba(214, 204, 190, .9), rgba(214, 204, 190, 0)); }
+.plDark .plSeed { position: absolute; width: 11px; height: 6px; border-radius: 60% 40% 60% 40%; background: linear-gradient(90deg, #2f2a26 0 46%, #e9e2d4 46% 54%, #2f2a26 54%); transform: rotate(var(--r, 20deg)); }
+.plDark .plFur { position: absolute; width: 26px; height: 12px; border-radius: 50%; background: repeating-linear-gradient(100deg, rgba(190, 196, 206, .95) 0 2px, rgba(190, 196, 206, 0) 2px 5px); }
+.plDark .plBoxHid { position: absolute; right: 9%; bottom: 14px; width: 74px; height: 74px; object-fit: contain; filter: drop-shadow(0 4px 3px rgba(0, 0, 0, .5)); transition: transform .25s, filter .25s; }
+.plDark .plBoxHid.plSeen { transform: scale(1.06); }
+.plDark.plFound .plBoxHid { transform: scale(1.14); filter: drop-shadow(0 0 10px #fff6b0) drop-shadow(0 4px 3px rgba(0, 0, 0, .5)); animation: plPop .45s ease-out; }
+.plDark .plDarkTip { position: absolute; left: 0; right: 0; top: 50%; z-index: 2; margin-top: -12px; text-align: center; color: #fff3d6; font-size: 15px; letter-spacing: .05em; pointer-events: none; transition: opacity .25s; animation: plBreath 1.8s ease-in-out infinite; }
+.plDark.plLit .plDarkTip { opacity: 0; animation: none; }
+.plHelp { margin-top: 2px; }
+.plHelp[hidden] { display: none; }
+/* ---------- 4. 篩沙：按住篩子左右搖 ---------- */
+.plSift { position: relative; padding: 6px 0 0; border-radius: 14px; touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.plSift.plHeld { cursor: grabbing; }
+.plSift:focus-visible { outline: 3px solid #7fc8d8; outline-offset: 2px; }
+.plSift .plSieve { position: relative; z-index: 2; margin-bottom: -22px; pointer-events: none; will-change: transform; filter: drop-shadow(0 10px 6px rgba(58, 46, 42, .3)); -webkit-user-drag: none; }
+.plSift.plIdle .plSieve { animation: plSway 1.5s ease-in-out infinite; } /* 還沒搖過：篩子自己輕輕晃，看得出要左右搖 */
+.plGrains { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
+.plGrain { position: absolute; width: 5px; height: 5px; margin: -2px 0 0 -2px; border-radius: 50%; background: #d9a441; }
+.plPips { display: flex; justify-content: center; gap: 7px; margin: 8px 0 2px; }
+.plPips i { width: 11px; height: 11px; border-radius: 50%; border: 2px solid #3a2e2a; background: #fff8e8; transition: background .15s, transform .15s; }
+.plPips i.on { background: #ffd54a; transform: scale(1.2); }
+@keyframes plSway { 0%, 100% { transform: translate3d(-14px, 0, 0) rotate(-2deg); } 50% { transform: translate3d(14px, 0, 0) rotate(2deg); } }
+
+@keyframes plPop { 0% { transform: scale(.9); } 55% { transform: scale(1.24); } 100% { transform: scale(1.14); } }
+@keyframes plBreath { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+
+
+/* ---------- 5. 場景動態：燈籠、月亮、星星、熱氣、電扇、風、灰塵 ---------- */
+/* 位置與寬度由 prologue-fx.js 用場景座標換成百分比；每個都以自己的中心對齊，只動 transform／opacity */
+#plFx > i { position: absolute; display: block; aspect-ratio: 1; transform: translate(-50%, -50%); will-change: transform, opacity; }
+.plLantern { border-radius: 50%; background: radial-gradient(circle, rgba(255, 214, 130, .5) 0, rgba(255, 190, 90, .2) 38%, rgba(255, 190, 90, 0) 68%); animation: plLantern 3.4s ease-in-out infinite; }
+.plMoon { border-radius: 50%; background: radial-gradient(circle, rgba(255, 244, 190, .32) 0, rgba(255, 244, 190, .1) 45%, rgba(255, 244, 190, 0) 70%); animation: plLantern 6s ease-in-out infinite; }
+.plStar { border-radius: 50%; background: #fff; box-shadow: 0 0 4px 1px rgba(255, 255, 255, .7); animation: plStar 4.9s ease-in-out infinite; }
+.plSteam { border-radius: 50%; background: radial-gradient(circle, #fff 0, rgba(255, 255, 255, .92) 34%, rgba(196, 170, 140, .4) 58%, rgba(196, 170, 140, 0) 72%); opacity: 0; animation: plSteam 3.6s ease-out infinite; }
+/* 電扇：先用一層淡淡的霧面蓋住圖上不會動的扇葉，再讓幾道亮紋和暗紋繞著轉，看起來像扇葉轉出殘影 */
+.plFan { border-radius: 50%; background: radial-gradient(circle, rgba(206, 232, 244, 0) 0 16%, rgba(206, 232, 244, .62) 21% 80%, rgba(206, 232, 244, 0) 88%); }
+.plFan::before { content: ""; position: absolute; inset: 6%; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, 0) 0 18deg, rgba(255, 255, 255, .85) 34deg, rgba(120, 170, 196, .5) 50deg, rgba(255, 255, 255, 0) 72deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 18%, #000 24% 82%, transparent 90%); mask: radial-gradient(circle, transparent 0 18%, #000 24% 82%, transparent 90%);
+  animation: plFan .7s linear infinite; }
+.plWind { aspect-ratio: auto !important; height: 2px; border-radius: 2px; background: linear-gradient(90deg, rgba(120, 170, 200, 0), rgba(120, 170, 200, .75), rgba(120, 170, 200, 0)); opacity: 0; animation: plWind 3s ease-out infinite; }
+.plMote { border-radius: 50%; background: rgba(255, 244, 200, .9); opacity: 0; animation: plMote 14s linear infinite; }
+@keyframes plLantern { 0%, 100% { opacity: .55; transform: translate(-50%, -50%) scale(.94); } 50% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); } }
+@keyframes plStar { 0%, 100% { opacity: .25; transform: translate(-50%, -50%) scale(.7); } 50% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); } }
+@keyframes plSteam { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.6); } 25% { opacity: .6; } 100% { opacity: 0; transform: translate(-20%, -330%) scale(1.7); } }
+@keyframes plFan { to { transform: rotate(360deg); } }
+@keyframes plWind { 0% { opacity: 0; transform: translate(-50%, -50%) scaleX(.3); } 30% { opacity: .55; } 100% { opacity: 0; transform: translate(90%, -50%) scaleX(1); } }
+@keyframes plMote { 0% { opacity: 0; transform: translate(-50%, -50%); } 15%, 80% { opacity: .5; } 100% { opacity: 0; transform: translate(900%, -1400%); } }
+/* 沙沙輕輕地呼吸（只縮放原圖，不改圖） */
+#sasaImg { transform-box: fill-box; transform-origin: 50% 100%; animation: plSasa 3.8s ease-in-out infinite; }
+@keyframes plSasa { 50% { transform: scale(1.012, 1.025); } }
+
+/* ---------- 6. 點場景的回饋：漣漪；點空白處，可以點的東西亮一下 ---------- */
+#plFx > i.plRipple { width: 56px; border: 2px solid rgba(255, 246, 176, .9); border-radius: 50%; animation: plRipple .6s ease-out forwards; }
+@keyframes plRipple { 0% { opacity: .9; transform: translate(-50%, -50%) scale(.15); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1); } }
+#scene.plPeek .hot rect, #scene.plPeek .hot circle, #scene.plPeek .hot ellipse { stroke: rgba(255, 246, 176, .7); fill: rgba(255, 246, 176, .08); }
+#scene.plPeek .hot image { filter: brightness(1.08) drop-shadow(0 0 6px #fff6b0); }
+
+/* ---------- 7. 拿到道具：飛進道具欄 ---------- */
+.plFly { position: fixed; left: 0; top: 0; z-index: 90; pointer-events: none; object-fit: contain; filter: drop-shadow(0 0 14px rgba(255, 236, 150, .95)) drop-shadow(0 6px 10px rgba(0, 0, 0, .35)); will-change: transform, opacity; }
+
+/* ---------- 8. 通關：金沙 ---------- */
+.plShower { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; }
+.plShower i { position: absolute; top: 0; border-radius: 50%; }
+
+@media (prefers-reduced-motion: reduce) {
+  #inventory .item, .plGhost img { transition: none; }
+  .plDark .plDarkTip, .plDark.plFound .plBoxHid, .plSift.plIdle .plSieve, #sasaImg { animation: none; }
+  .plLantern, .plMoon, .plStar { animation: none; opacity: .8; }
+  .plSteam, .plFan, .plWind, .plMote { display: none !important; }
+}

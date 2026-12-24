@@ -2,7 +2,9 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: #2b2340; font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; color: #3a2e2a; }
 button { font: inherit; cursor: pointer; }
-#app { position: relative; max-width: 960px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; }
+/* 行高固定 1.4：沒寫的話各家字型不一樣高（Mac／iPhone 的蘋方每行是字級的 1.4 倍；測試用的 Linux 字型中文 1.35、純英數 1.15），
+   同一關在 iPhone 上會比測試量到的高 6～7px，「第一屏放不放得下」就量不準。固定後蘋果裝置上不變，其他裝置跟著一致。 */
+#app { position: relative; max-width: 960px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; line-height: 1.4; }
 .hidden { display: none !important; }
 
 #topbar { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; color: #fff3d6; }
@@ -78,6 +80,7 @@ button { font: inherit; cursor: pointer; }
   #dlgFace { width: 64px; height: 64px; }
   #dlgText { font-size: 16px; }
   .item { width: 52px; height: 52px; font-size: 22px; }
+  #inventory .item img { width: 33px; height: 33px; } #inventory .item small { margin-top: 1px; } /* 手機的格子比較小：圖縮一點，底下的名字才不會被格子切掉 */
   .lantern { width: 62px; height: 76px; font-size: 22px; }
 }
 #signup { margin: 10px auto; max-width: 420px; }

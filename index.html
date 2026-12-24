@@ -5,7 +5,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>時之沙漏 序章：沙沙的房間</title>
-<link rel="stylesheet" href="style.css?v=20261207">
+<link rel="stylesheet" href="style.css?v=20261223d">
+<link rel="stylesheet" href="prologue.css?v=20261222p"><!-- 序章專用：拖、滑、照、搖與場景動態的樣式 -->
+<link rel="stylesheet" href="common/feel.css?v=20261223c">
 </head>
 <body>
 <div id="app">
@@ -21,7 +23,8 @@
 
   <!-- 房間場景：背景是 Gemini 產的圖，可點的地方是透明區塊（data-hot） -->
   <div id="sceneWrap">
-  <svg id="scene" viewBox="0 0 1000 622" role="img" aria-label="沙沙的房間">
+  <div id="plSceneBox">
+  <svg id="scene" viewBox="0 0 1000 622" role="group" aria-label="沙沙的房間">
     <defs>
       <linearGradient id="underbedFade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2618"/><stop offset=".55" stop-color="#2a1b12"/><stop offset="1" stop-color="#6b4630"/></linearGradient>
       <radialGradient id="glow"><stop offset="0" stop-color="#fff6b0"/><stop offset="1" stop-color="#ffd54a" stop-opacity="0"/></radialGradient>
@@ -55,6 +58,9 @@
       <image id="sasaImg" href="assets/chars/sasa_hi2.webp" x="790" y="470" width="140" height="140"/>
     </g>
   </svg>
+  <!-- 場景上的動態層：熱氣、星星、微光、漣漪……由 prologue-fx.js 放進來，不擋點擊 -->
+  <div id="plFx" aria-hidden="true"></div>
+  </div>
   <div id="swipeHint">← 左右滑動看看整個房間 →</div>
   </div>
 
@@ -77,7 +83,9 @@
   <div id="toast" class="hidden"></div>
 </div>
 <script src="firebase-config.js?v=20261205"></script>
-<script src="sfx.js?v=20261217s6"></script>
-<script src="game.js?v=20261222a"></script>
+<script src="sfx.js?v=20261223a"></script>
+<script src="prologue-fx.js?v=20261222p"></script><!-- 序章的手感與場景動態；沒載到時 game.js 會退回純點擊玩法 -->
+<script src="game.js?v=20261222p"></script>
+<script src="common/feel.js?v=20261223d"></script>
 </body>
 </html>
