@@ -34,6 +34,10 @@ body.plDragging #scene .hot.plOver image { filter: brightness(1.12) drop-shadow(
 .plWheel { position: relative; overflow: hidden; touch-action: none; cursor: ns-resize; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 .wheel .v.plWheel { height: 84px; }
 .sym.plWheel { height: 84px; padding: 0; display: inline-flex; align-items: center; justify-content: center; vertical-align: top; font-weight: 700; }
+.lit .box { max-width: 100%; } /* 320 寬的手機：四格圖案鎖跟著縮，不超出小窗右邊 */
+/* 手機上沙浴紀錄的四天一樣寬、星期幾都寫在同一行（原本 375 寬以下有的折兩行、有的折三行） */
+@media (max-width: 480px) { .sheet { table-layout: fixed; } .sheet th, .sheet td { padding-left: 2px; padding-right: 2px; } .sheet th { font-size: min(18px, 4.6vw); white-space: nowrap; } }
+.nb { display: inline-block; } /* 按鈕太窄要折行時，這幾個字一起換行，不從中間斷開 */
 .plStrip { position: relative; display: block; width: 100%; height: 52px; line-height: 52px; text-align: center; pointer-events: none; will-change: transform; }
 .plStrip::before, .plStrip::after { content: attr(data-prev); position: absolute; left: 0; right: 0; height: 52px; opacity: .45; }
 .plStrip::before { bottom: 100%; }

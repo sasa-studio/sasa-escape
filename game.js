@@ -387,7 +387,7 @@ function showEnd() {
     : `<span class="big sub">第1章「嘎嘎的八卦報社」製作中</span>`;
   // 完整版（私人 repo）的 index.html 有 <meta name="sasa-full">，通關直接接第1章；公開站沒有這行，維持 Email 通知
   const full = !!document.querySelector('meta[name="sasa-full"]');
-  const next = full ? `<a class="big" href="ch1/">前往第1章：嘎嘎的八卦報社</a>` : form;
+  const next = full ? `<a class="big" href="ch1/">前往第1章：<span class="nb">嘎嘎的八卦報社</span></a>` : form;
   screen(`<img src="assets/chars/sasa_congrats.webp" alt="">
     <h2>序章通關</h2><p>通關時間 ${t}・用了 ${S.hints} 次提示</p>
     <p>你幫沙沙找到了刻刻鎮鐘樓的金沙。<br>第1章要和一位朋友各用一支手機，連線合作解謎。</p>
