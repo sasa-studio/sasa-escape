@@ -152,7 +152,7 @@ function clickHot(h) {
     clock: () => {
       if (S.f.tookBattery) return say([['sasa_think', '時鐘的電池借走了。反正它本來就停著。']]);
       S.f.clock = true; S.f.tookBattery = true; save(); give('battery');
-      say([['me', '時鐘停在 11:59，秒針一動也不動。背面裝著一顆電池。'], ['sasa_think', '每次都停在這裡。燈節夜就快結束的那一分鐘。'], ['sasa_ok', '反正它也停了，電池拿去吧，說不定用得到。']]);
+      say([['me', '時鐘停在 11:59，秒針一動也不動。背面裝著一顆電池。'], ['sasa_think', '每次都停在這裡。燈節夜就快結束的那一分鐘。'], ['sasa_huh', '別人都不記得。大概因為我是夜貓子，只有我整晚都醒著。'], ['sasa_ok', '反正它也停了，電池拿去吧，說不定用得到。']]);
     },
     photos: () => say([
       ['sasa_love', '這是我跟朋友們。米米、嘎嘎、呼嚕、呱滴。'],
@@ -277,7 +277,8 @@ function bindWheel(win, labels, get, set) {
   return step;
 }
 function openDrawer() {
-  const wheels = S.drawer.map((v, i) => `<div class="wheel"><button data-i="${i}" data-d="1" aria-label="第 ${i + 1} 個數字加一">▲</button>`
+  // 看過沙浴紀錄以後，每個數字上面寫著是哪一天，才對得起來
+  const wheels = S.drawer.map((v, i) => `<div class="wheel">${S.f.sheet ? `<small>星期${'一二三四'[i]}</small>` : ''}<button data-i="${i}" data-d="1" aria-label="第 ${i + 1} 個數字加一">▲</button>`
     + `<div class="v plWheel" id="dw${i}" tabindex="0" role="spinbutton" aria-label="第 ${i + 1} 個數字" aria-valuemin="0" aria-valuemax="9" aria-valuenow="${v}">${stripHTML(DIGITS, v)}</div>`
     + `<button data-i="${i}" data-d="-1" aria-label="第 ${i + 1} 個數字減一">▼</button></div>`).join('');
   openCU(`<h3>抽屜密碼鎖</h3><div class="lock">${wheels}</div><p class="plTip">上下滑動數字，或按 ▲▼</p><button class="tryBtn">打開</button>`, (root) => {
@@ -465,8 +466,8 @@ function hideScreen() { $('#screen').classList.add('hidden'); }
 function startScreen() {
   screen(`<img src="assets/chars/sasa_hi2.webp" alt="">
     <h2>時之沙漏・序章<br>沙沙的房間</h2>
-    <p>刻刻鎮外的沙丘鎮，燈節夜。<br>你路過一扇亮著燈的窗，一隻小絨鼠探出頭來。</p>
-    <p style="font-size:14px;opacity:.7">單人免費試玩・約 15 分鐘・進度會自動保存</p>
+    <p>刻刻鎮外的沙丘鎮，燈節夜。<br><span class="plSeg">你路過一扇亮著燈的窗，</span><span class="plSeg">一隻小絨鼠探出頭來。</span></p>
+    <p style="font-size:14px;opacity:.7"><span class="plSeg">單人免費試玩・約 15 分鐘・</span><span class="plSeg">進度會自動保存</span></p>
     <button class="big" id="go">${S.started ? '繼續' : '開始'}</button>
     ${S.started ? '<br><button class="big sub" id="restart">從頭開始</button>' : ''}`);
   $('#go').onclick = () => {
@@ -475,10 +476,9 @@ function startScreen() {
       S.started = true; save();
       say([
         ['sasa_hi2', '你好，旅人。可以進來一下嗎。'],
-        ['sasa_think', '今晚已經是第三次燈節夜了。時間一直回到同一個晚上。'],
-        ['sasa_huh', '別人都不記得，只有我記得。大概因為我是夜貓子，整晚都醒著。'],
-        ['sasa_think', '第一個晚上有人敲過我的窗，留下了東西。可是我那時在沙浴，沒看到是誰。'],
-        ['sasa_ok', '可以幫我在房間裡找找看嗎。點一下房間裡的東西就能調查。'],
+        ['sasa_think', '今晚已經是第三次燈節夜了。時間一直回到同一個晚上，只有我記得。'],
+        ['sasa_huh', '第一個晚上有人敲過我的窗，留下了東西。可是我那時在沙浴，沒看到是誰。'],
+        ['sasa_ok', '可以幫我找找看嗎。點一下房間裡的東西就能調查。先從桌上那張紙開始。'],
       ]);
     }
   };
@@ -495,6 +495,19 @@ setInterval(() => {
     if (S.elapsed % 5 === 0) save();
   }
 }, 1000);
+
+// ---------- 起始引導（工單 #227） ----------
+// 第一個謎題（抽屜的密碼）用手指帶著走：先看桌上的紙、再翻日記、再開抽屜，密碼還是自己算。抽屜打開以後就自己找。
+// 只看現在的狀態決定指哪裡：先點別的、關掉再打開都接得回來。手感檔沒載到時不會有手指，照樣能玩。
+function guideNow() {
+  const busy = talking() || !$('#screen').classList.contains('hidden') || !$('#closeup').classList.contains('hidden');
+  if (!S.started || S.done || S.f.drawerOpen || busy) return null;
+  if (!S.f.sheet) return { hot: 'sheet', say: '先點這張紙看看' };
+  if (!S.f.diary) return { hot: 'diary', say: '星期三洗了幾次？翻翻日記' };
+  return { hot: 'drawer', say: '四天的次數都知道了，開抽屜' };
+}
+const pointAt = FX.pointer($('#plSceneBox'), $('#sceneWrap'));
+if (pointAt) setInterval(() => pointAt(guideNow()), 200);
 
 // ---------- 手機：房間可左右滑動 ----------
 (function sceneScroll() {
