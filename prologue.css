@@ -124,7 +124,22 @@ body.plDragging #scene .hot.plOver image { filter: brightness(1.12) drop-shadow(
 .plShower { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; }
 .plShower i { position: absolute; top: 0; border-radius: 50%; }
 
+/* 一段話自成一塊：折行只折在標點後面 */
+.plSeg { display: inline-block; }
+
+/* ---------- 9. 起始引導：亮框、手指、一句話（顏色和各章的練習一樣） ---------- */
+#plGuide { position: absolute; z-index: 2; box-sizing: content-box; margin: -8px; padding: 5px; border: 3px solid #ff9d00; border-radius: 12px; pointer-events: none; }
+#plGuide::before { content: ""; position: absolute; inset: 0; border-radius: 9px; box-shadow: 0 0 0 9px rgba(255, 190, 40, .45); animation: plBreath 1.1s ease-in-out infinite; }
+#plGuide[hidden] { display: none; }
+#plGuide b { position: absolute; left: 50%; top: 50%; margin: 0 0 0 -8px; font: 34px/1 sans-serif; filter: drop-shadow(0 2px 2px rgba(60, 30, 0, .5)); animation: plTap 1.1s ease-in-out infinite; }
+#plGuide span { position: absolute; left: 50%; bottom: calc(100% + 14px); transform: translateX(-50%); width: max-content; max-width: 250px; padding: 7px 12px; border: 2px solid #f0a500; border-radius: 12px; background: #fff1bf; color: #3a2e2a; font-size: 16px; line-height: 1.45; font-weight: 700; }
+#plGuide.plLeft span { left: -6px; transform: none; }
+#plGuide.plRight span { left: auto; right: -6px; transform: none; }
+@keyframes plTap { 0%, 100% { transform: translateY(9px); } 50% { transform: translateY(0) scale(.92); } }
+.wheel small { display: block; margin: 0 0 4px; text-align: center; font-size: 14px; font-weight: 700; white-space: nowrap; }
+
 @media (prefers-reduced-motion: reduce) {
+  #plGuide::before, #plGuide b { animation: none; }
   #inventory .item, .plGhost img { transition: none; }
   .plDark .plDarkTip, .plDark.plFound .plBoxHid, .plSift.plIdle .plSieve, #sasaImg { animation: none; }
   .plLantern, .plMoon, .plStar { animation: none; opacity: .8; }

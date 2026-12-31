@@ -459,8 +459,35 @@
     }
   }
 
+  // ---------- 9. 起始引導：手指指著現在要點的東西 ----------
+  // pointer(box, scroller) 回傳 show(g)：g＝{ hot: 房間裡哪一樣東西, say: 一句話 }，沒有就收起來。可以一直叫，一樣的就不重做。
+  // 位置用場景座標換成百分比，跟著場景縮放、左右捲；換到新的東西時，在畫面外就先捲過去。不擋點擊，想先點別的也可以。
+  function pointer(box, scroller) {
+    if (!box) return () => {};
+    const ring = document.createElement('div'); ring.id = 'plGuide'; ring.hidden = true;
+    ring.innerHTML = '<b aria-hidden="true">👆</b><span role="status"></span>';
+    box.append(ring);
+    let key = '';
+    return (g) => {
+      const k = g ? `${g.hot}|${g.say}` : '';
+      if (k === key) return;
+      key = k; ring.hidden = !g;
+      if (!g) return;
+      const svg = box.querySelector('svg'), V = svg.viewBox.baseVal, r = box.querySelector(`[data-hot="${g.hot}"]`).getBBox();
+      const pc = (v, all) => `${(v / all * 100).toFixed(2)}%`, mid = (r.x + r.width / 2) / V.width;
+      Object.assign(ring.style, { left: pc(r.x, V.width), top: pc(r.y, V.height), width: pc(r.width, V.width), height: pc(r.height, V.height) });
+      ring.className = mid < 0.25 ? 'plLeft' : mid > 0.75 ? 'plRight' : ''; // 靠邊的東西，那句話往房間裡面伸，不會被切掉
+      ring.lastChild.textContent = g.say;
+      const behavior = reduced() ? 'auto' : 'smooth';
+      if (scroller && scroller.scrollWidth > scroller.clientWidth + 1) scroller.scrollTo({ left: mid * box.offsetWidth - scroller.clientWidth / 2, behavior });
+      // 橫拿手機時房間比畫面高：整頁也捲一點，讓亮框整個看得到
+      const b = ring.getBoundingClientRect(), down = b.bottom + 14 - innerHeight, up = b.top - 60;
+      if (down > 0 || up < 0) scrollBy({ top: down > 0 ? down : up, behavior });
+    };
+  }
+
   window.PFx = {
     get reduced() { return reduced(); },
-    dragItems, wheel, beam, shaker, ambient, taps, gain, shower,
+    dragItems, wheel, beam, shaker, ambient, taps, gain, shower, pointer,
   };
 })();
