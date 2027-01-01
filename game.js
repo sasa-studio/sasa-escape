@@ -205,7 +205,7 @@ function openUnderbed() {
       <i class="plSlat"></i><i class="plDust" style="left:7%;top:60%"></i><i class="plDust" style="left:38%;top:30%"></i><i class="plFur" style="left:24%;top:42%"></i>
       ${seeds.map(([x, y, r]) => `<i class="plSeed" style="left:${x}%;top:${y}%;--r:${r}deg"></i>`).join('')}
       <img class="plBoxHid" src="assets/props/box.webp" alt="">
-      <span class="plDarkTip">按住，移動手電筒 🔦</span>
+      <span class="plDarkTip">按住，移動手電筒</span>
     </div>
     <p class="plTip" id="ubMsg">黑漆漆的。照一照，看看裡面有什麼。</p>
     <button class="tryBtn plHelp" id="ubHelp" hidden>幫我照</button>`, (root) => {
@@ -248,7 +248,7 @@ function openWindow() {
   openCU(`<h3>窗外的燈節</h3>
     <div class="nightView">${BOX_CODE.map((s) => `<div class="lantern">${s}</div>`).join('')}</div>
     <p>鐘樓上方飄著一排燈籠，從左到右畫著不同的圖案。</p>
-    <div class="sill">窗台上有沙子印出的大大爪印 🐾</div>`, () => {
+    <div class="sill">窗台上有沙子印出的大大爪印 <i class="uic uic-paw" role="img" aria-label="大爪印"></i></div>`, () => {
     if (!S.f.paw) { S.f.paw = true; save(); setTimeout(() => say([['sasa_huh', '這個爪印……不像鎮上任何人的。'], ['sasa_think', '第一個晚上敲窗的，會不會就是他？']]), 300); }
   });
 }
@@ -303,7 +303,7 @@ function openDrawer() {
 function openBox() {
   const slots = S.box.map((v, i) => `<button class="sym plWheel" data-i="${i}" aria-label="第 ${i + 1} 格圖案">${stripHTML(SYMBOLS, v)}</button>`).join(' ');
   openCU(`<h3>米米的零食箱</h3><div class="lit"><img class="propImg" src="assets/props/box.webp" alt=""><div class="box">
-    <div style="margin-bottom:8px">🔒 圖案鎖（上下滑動，或點一下切換）</div><div class="lock">${slots}</div>
+    <div style="margin-bottom:8px"><i class="uic uic-lock" aria-hidden="true"></i> 圖案鎖（上下滑，或點一下換）</div><div class="lock">${slots}</div>
     <small>箱底貼著：「密碼＝今晚的燈，從左到右」</small></div></div>
     <button class="tryBtn">打開</button>`, (root) => {
     root.querySelectorAll('.sym').forEach((b, i) => {
@@ -360,7 +360,7 @@ function openTub() {
 }
 const FOUND = '<img class="shine" src="assets/props/gold.webp" alt="金沙" style="width:110px"><img src="assets/props/letter.webp" alt="紙條" style="width:90px">';
 function showLetter() {
-  openCU(`<h3>沙子裡的紙條</h3><img class="propImg" src="assets/props/letter.webp" alt=""><div class="note" style="font-size:22px;text-align:center">今晚燈節，鐘樓見。<br>🐾</div>`);
+  openCU(`<h3>沙子裡的紙條</h3><img class="propImg" src="assets/props/letter.webp" alt=""><div class="note" style="font-size:22px;text-align:center">今晚燈節，鐘樓見。<br><i class="uic uic-paw" style="font-size: 36px" role="img" aria-label="大爪印"></i></div>`);
 }
 
 // ---------- 結局 ----------

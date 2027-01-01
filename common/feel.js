@@ -24,7 +24,7 @@
 //     玩家自己捲過畫面就不動；一關只帶一次。真人看到的是滑過去，自動化環境（navigator.webdriver）是立刻到位
 //     （測試量座標才不會量到滑到一半的位置）；測試要驗滑動時在頁面程式執行前設 window.__feelGlide = true。
 //     一個人玩時最下面會多一條「紀錄」，剛好蓋在關卡框底部的按鈕上：它冒出來時再多帶一點點，讓按鈕露在它上面。
-//  6. 卡住提醒（nudge）：遊戲中畫面約 90 秒完全沒變化（計時數字不算）時，「💡 提示」按鈕輕輕晃動發光，畫面一有變化或按了提示就停。
+//  6. 卡住提醒（nudge）：遊戲中畫面約 90 秒完全沒變化（計時數字不算）時，「提示」按鈕輕輕晃動發光，畫面一有變化或按了提示就停。
 //     提示鈕不在畫面上（畫面捲下來了）時，另外用上方的小條講一聲「最上面有提示可以問」。
 //  7. 密碼輪用滑的（wheel）：在密碼輪（.wheel，裡面是 ▲、.v、▼）上按住上下滑，每滑過一格等於按一次 ▲／▼，數字跟著手指動；
 //     只按 ▲▼ 時新的數字也會滾進來。
@@ -438,7 +438,7 @@
         hint.classList.add('feel-nudge');
         // 提示鈕在最上面那一列，畫面捲下來以後看不到它在晃：改用上方的小條講一聲
         const r = hint.getBoundingClientRect();
-        if (opt.note && (r.bottom < 4 || r.top > innerHeight - 4)) note('卡住的話，畫面最上面有「💡 提示」可以問。', false, 'tip', 5200);
+        if (opt.note && (r.bottom < 4 || r.top > innerHeight - 4)) note('卡住的話，畫面最上面有「提示」可以問。', false, 'tip', 5200);
       }, idleMs());
     };
     new MutationObserver(() => { const s = sig(); if (s !== last) { last = s; arm(); } }).observe(stage, { childList: true, subtree: true, characterData: true });

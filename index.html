@@ -5,9 +5,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>時之沙漏 序章：沙沙的房間</title>
+<!-- 傳連結給朋友時看到的圖和說明 -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="時之沙漏">
+<meta property="og:title" content="沙沙的房間｜免費試玩的密室">
+<meta property="og:description" content="沙丘鎮的燈節夜一直重來，只有小絨鼠沙沙記得。翻翻房間、解開機關，找出時間卡住的原因。一個人玩，約 15 分鐘，手機打開就能玩。">
+<meta property="og:image" content="https://sasa-studio.github.io/sasa-escape/assets/og-prologue.jpg">
+<meta property="og:image:width" content="1000">
+<meta property="og:image:height" content="525">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="style.css?v=20261224a">
-<link rel="stylesheet" href="prologue.css?v=20261231a"><!-- 序章專用：拖、滑、照、搖與場景動態的樣式 -->
-<link rel="stylesheet" href="common/feel.css?v=20261223c">
+<link rel="stylesheet" href="common/icons.css?v=20261231a">
+<link rel="stylesheet" href="prologue.css?v=20261231b"><!-- 序章專用：拖、滑、照、搖與場景動態的樣式 -->
+<link rel="stylesheet" href="common/feel.css?v=20261231a">
 </head>
 <body>
 <div id="app">
@@ -15,8 +25,8 @@
     <div class="title">時之沙漏・序章 <span>沙沙的房間</span></div>
     <div class="tools">
       <span id="timer">00:00</span>
-      <button id="btnSfx" class="icon" aria-label="音效開關">🔊</button>
-      <button id="btnHint" title="問沙沙要提示">💡 提示</button>
+      <button id="btnSfx" class="icon" aria-label="聲音設定"><i class="uic uic-sound" aria-hidden="true"></i></button>
+      <button id="btnHint" title="問沙沙要提示"><i class="uic uic-hint" aria-hidden="true"></i> 提示</button>
       <button id="btnMenu" title="選單">☰</button>
     </div>
   </header>
@@ -83,9 +93,9 @@
   <div id="toast" class="hidden"></div>
 </div>
 <script src="firebase-config.js?v=20261205"></script>
-<script src="sfx.js?v=20261230a"></script>
-<script src="prologue-fx.js?v=20261231a"></script><!-- 序章的手感與場景動態；沒載到時 game.js 會退回純點擊玩法 -->
-<script src="game.js?v=20261231a"></script>
-<script src="common/feel.js?v=20261224b"></script>
+<script src="sfx.js?v=20261231a"></script>
+<script src="prologue-fx.js?v=20261231b"></script><!-- 序章的手感與場景動態；沒載到時 game.js 會退回純點擊玩法 -->
+<script src="game.js?v=20261231b"></script>
+<script src="common/feel.js?v=20261231a"></script>
 </body>
 </html>

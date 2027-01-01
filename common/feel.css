@@ -51,7 +51,7 @@
 .feel-enter { animation: feel-enter .42s ease-out both; }
 @keyframes feel-enter { from { opacity: 0; translate: 0 14px; } }
 
-/* ---------- 6. 卡住提醒：「💡 提示」輕輕晃、發一圈光 ---------- */
+/* ---------- 6. 卡住提醒：「提示」輕輕晃、發一圈光 ---------- */
 .feel-nudge { animation: feel-nudge 2.4s ease-in-out infinite; }
 @keyframes feel-nudge {
   0%, 60%, 100% { rotate: 0deg; box-shadow: 0 0 0 0 rgba(255, 213, 74, 0); }
@@ -90,8 +90,8 @@
 #feelNote { position: fixed; left: 50%; top: 104px; z-index: 49; max-width: min(92vw, 440px); width: max-content; box-sizing: border-box;
   padding: 8px 14px 8px 38px; border-radius: 14px; background: rgba(46, 38, 78, .94); color: #fff8e8; font-size: 14px; line-height: 1.45; text-align: left;
   box-shadow: 0 6px 18px rgba(0, 0, 0, .28); opacity: 0; transform: translate(-50%, -10px); pointer-events: none; transition: opacity .22s, transform .22s; }
-#feelNote::before { content: "👥"; position: absolute; left: 12px; top: 7px; }
-#feelNote.feel-note-chat::before { content: "💬"; }
+#feelNote::before { content: ""; position: absolute; left: 10px; top: 7px; width: 22px; height: 22px; background: var(--uic-pals) center / contain no-repeat; } /* 小圖在 icons.css */
+#feelNote.feel-note-chat::before { background-image: var(--uic-chat); }
 /* 顯示時也不接點擊（pointer-events 一直是 none）：小條底下的按鈕、拖曳的格子要照常能用；按在小條的位置時 feel.js 會把它收掉 */
 #feelNote.on { opacity: 1; transform: translate(-50%, 0); }
 
@@ -100,8 +100,8 @@
 #stage.feel-cool button, #stage.feel-cool [role="button"], #stage.feel-cool input, #stage.feel-cool select { pointer-events: none; }
 #stage.feel-cool > *:not(h2):not(h3):not(.stageGoal):not(details):not([class^="banner"]) { opacity: .45; filter: grayscale(.4); transition: opacity .2s, filter .2s; }
 #feelNote.feel-note-wait { background: rgba(120, 62, 30, .95); }
-#feelNote.feel-note-wait::before { content: "⏳"; }
-#feelNote.feel-note-tip::before { content: "💡"; }
+#feelNote.feel-note-wait::before { background-image: var(--uic-wait); }
+#feelNote.feel-note-tip::before { background-image: var(--uic-hint); }
 
 @media (prefers-reduced-motion: reduce) {
   .feel-roll-up, .feel-roll-down { animation: none; }

@@ -465,7 +465,7 @@
   function pointer(box, scroller) {
     if (!box) return () => {};
     const ring = document.createElement('div'); ring.id = 'plGuide'; ring.hidden = true;
-    ring.innerHTML = '<b aria-hidden="true">👆</b><span role="status"></span>';
+    ring.innerHTML = '<b aria-hidden="true"></b><span role="status"></span>';
     box.append(ring);
     let key = '';
     return (g) => {
