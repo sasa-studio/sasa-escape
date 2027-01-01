@@ -45,7 +45,7 @@ body.plDragging #scene .hot.plOver image { filter: brightness(1.12) drop-shadow(
 /* 滾筒的立體感：上下暗、中間亮 */
 .plWheel::after { content: ""; position: absolute; inset: 0; border-radius: 7px; pointer-events: none; background: linear-gradient(rgba(58, 46, 42, .5), rgba(58, 46, 42, 0) 32%, rgba(58, 46, 42, 0) 68%, rgba(58, 46, 42, .5)); }
 .plWheel:focus-visible { outline: 3px solid #7fc8d8; outline-offset: 2px; }
-.wheel button { min-height: 40px; touch-action: manipulation; }
+.wheel button { min-height: 44px; touch-action: manipulation; }
 .plTip { margin: 0 0 4px; text-align: center; font-size: 14px; opacity: .7; }
 
 /* ---------- 3. 手電筒照床底 ---------- */

@@ -14,9 +14,9 @@
 <meta property="og:image:width" content="1000">
 <meta property="og:image:height" content="525">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="style.css?v=20261224a">
+<link rel="stylesheet" href="style.css?v=20270101g">
 <link rel="stylesheet" href="common/icons.css?v=20261231a">
-<link rel="stylesheet" href="prologue.css?v=20261231b"><!-- 序章專用：拖、滑、照、搖與場景動態的樣式 -->
+<link rel="stylesheet" href="prologue.css?v=20270101b"><!-- 序章專用：拖、滑、照、搖與場景動態的樣式 -->
 <link rel="stylesheet" href="common/feel.css?v=20261231a">
 </head>
 <body>
@@ -54,17 +54,17 @@
     <ellipse cx="860" cy="604" rx="52" ry="9" fill="#5a3a22" opacity=".35"/>
     <circle id="tubGlow" cx="520" cy="505" r="26" fill="url(#glow)" opacity="0"/>
 
-    <g class="hot" data-hot="clock"><circle cx="121" cy="89" r="58"/></g>
-    <g class="hot" data-hot="photos"><rect x="273" y="55" width="208" height="114" rx="6"/></g>
-    <g class="hot" data-hot="window"><rect x="572" y="0" width="402" height="254"/></g>
-    <g class="hot" data-hot="sheet"><rect x="22" y="290" width="116" height="40"/></g>
-    <g class="hot" data-hot="tea"><rect x="155" y="242" width="52" height="78"/></g>
-    <g class="hot" data-hot="drawer"><rect x="108" y="345" width="104" height="142"/></g>
-    <g class="hot" data-hot="fan"><rect x="279" y="237" width="112" height="220" rx="20"/></g>
-    <g class="hot" data-hot="diary"><rect x="800" y="326" width="80" height="50"/></g>
-    <g class="hot" data-hot="underbed"><rect x="614" y="447" width="386" height="44"/></g>
-    <g class="hot" data-hot="tub"><ellipse cx="500" cy="529" rx="128" ry="68"/></g>
-    <g class="hot" data-hot="sasa">
+    <g class="hot" data-hot="clock" tabindex="0" role="button" aria-label="牆上的時鐘"><circle cx="121" cy="89" r="58"/></g>
+    <g class="hot" data-hot="photos" tabindex="0" role="button" aria-label="朋友的照片"><rect x="273" y="55" width="208" height="114" rx="6"/></g>
+    <g class="hot" data-hot="window" tabindex="0" role="button" aria-label="窗戶"><rect x="572" y="0" width="402" height="254"/></g>
+    <g class="hot" data-hot="sheet" tabindex="0" role="button" aria-label="桌上的紙"><rect x="22" y="290" width="116" height="40"/></g>
+    <g class="hot" data-hot="tea" tabindex="0" role="button" aria-label="茶杯"><rect x="155" y="242" width="52" height="78"/></g>
+    <g class="hot" data-hot="drawer" tabindex="0" role="button" aria-label="抽屜"><rect x="108" y="345" width="104" height="142"/></g>
+    <g class="hot" data-hot="fan" tabindex="0" role="button" aria-label="電風扇"><rect x="279" y="237" width="112" height="220" rx="20"/></g>
+    <g class="hot" data-hot="diary" tabindex="0" role="button" aria-label="日記"><rect x="800" y="326" width="80" height="50"/></g>
+    <g class="hot" data-hot="underbed" tabindex="0" role="button" aria-label="床底下"><rect x="614" y="447" width="386" height="44"/></g>
+    <g class="hot" data-hot="tub" tabindex="0" role="button" aria-label="沙浴盆"><ellipse cx="500" cy="529" rx="128" ry="68"/></g>
+    <g class="hot" data-hot="sasa" tabindex="0" role="button" aria-label="沙沙（問提示）">
       <image id="sasaImg" href="assets/chars/sasa_hi2.webp" x="790" y="470" width="140" height="140"/>
     </g>
   </svg>
@@ -80,7 +80,7 @@
   <!-- 對話框 -->
   <div id="dialog" class="hidden">
     <img id="dlgFace" src="assets/chars/sasa_hi2.webp" alt="">
-    <div class="dlgBody"><div id="dlgName">沙沙</div><div id="dlgText"></div><div class="dlgNext">點一下繼續 ▸</div></div>
+    <div class="dlgBody"><div id="dlgName">沙沙</div><div id="dlgText" aria-live="polite"></div><div class="dlgNext">點一下繼續 ▸</div></div>
   </div>
 
   <!-- 特寫畫面 -->
@@ -90,12 +90,12 @@
 
   <!-- 開始／結束／選單 -->
   <div id="screen" class="hidden"><div class="screenBox" id="screenContent"></div></div>
-  <div id="toast" class="hidden"></div>
+  <div id="toast" class="hidden" role="status"></div>
 </div>
 <script src="firebase-config.js?v=20261205"></script>
-<script src="sfx.js?v=20261231a"></script>
+<script src="sfx.js?v=20270101b"></script>
 <script src="prologue-fx.js?v=20261231b"></script><!-- 序章的手感與場景動態；沒載到時 game.js 會退回純點擊玩法 -->
-<script src="game.js?v=20261231b"></script>
-<script src="common/feel.js?v=20261231a"></script>
+<script src="game.js?v=20270102a"></script>
+<script src="common/feel.js?v=20270101c"></script>
 </body>
 </html>

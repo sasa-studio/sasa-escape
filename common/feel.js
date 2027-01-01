@@ -420,6 +420,9 @@
     }, true);
     // 換關就解除
     const bar = $('#stageBar'); if (!bar) return;
+    let was = stageNo();
+    // 換到下一關：上一關的小條收掉，不要蓋住新一關的標題（內容在下面的聊天紀錄裡還看得到）
+    new MutationObserver(() => { const n = stageNo(); if (n === was) return; was = n; if (noteEl) noteEl.classList.remove('on'); }).observe(bar, { childList: true, subtree: true, attributes: true });
     new MutationObserver(() => { if (C.until && stageNo() !== C.stage) { clearTimeout(C.timer); C.until = 0; const st = $('#stage'); if (st) st.classList.remove('feel-cool'); } }).observe(bar, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   }
 
