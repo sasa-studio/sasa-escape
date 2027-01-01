@@ -2,7 +2,7 @@
 // 旋律、和弦都是本專案自己寫的（授權紀錄見 docs/音樂授權紀錄.md），沒有用到任何外部音樂或音色檔。
 // 手機要先有一次點擊才能出聲，所以第一次點畫面（或按鍵）時才建立 AudioContext、開始放背景音樂。
 // 設定存在 localStorage：sasa-sfx-off（全部靜音）、sasa-vol-music、sasa-vol-sfx（0～100）。
-// 頂列的 🔊 按鈕打開聲音設定小面板（音樂音量、音效音量、全部靜音）。
+// 頂列的喇叭按鈕打開聲音設定小面板（音樂音量、音效音量、全部靜音）。
 (function () {
   const KEY = 'sasa-sfx-off', KEY_MUSIC = 'sasa-vol-music', KEY_SFX = 'sasa-vol-sfx';
   const load = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } };
@@ -214,7 +214,8 @@
 
   // 聲音設定小面板（第一次打開時才建立）
   let panel = null, boundBtn = null;
-  const showBtn = () => { if (boundBtn) { boundBtn.textContent = off ? '🔇' : '🔊'; boundBtn.title = '聲音設定'; boundBtn.setAttribute('aria-expanded', panel && !panel.hidden ? 'true' : 'false'); } };
+  const ICON = (k) => `<i class="uic uic-${k}" aria-hidden="true"></i>`; // common/icons.css
+  const showBtn = () => { if (boundBtn) { boundBtn.innerHTML = ICON(off ? 'mute' : 'sound'); boundBtn.title = '聲音設定'; boundBtn.setAttribute('aria-label', off ? '聲音設定（現在靜音）' : '聲音設定'); boundBtn.setAttribute('aria-expanded', panel && !panel.hidden ? 'true' : 'false'); } };
   function buildPanel() {
     const css = document.createElement('style');
     css.textContent = `
@@ -240,14 +241,14 @@
     $s.onchange = () => Sfx.play('pop'); // 放開滑桿時試聽一下
     panel.querySelector('#sndMute').onclick = () => { Sfx.toggle(); sync(); };
     // 點面板外面就關
-    addEventListener('pointerdown', (e) => { if (!panel.hidden && !panel.contains(e.target) && e.target !== boundBtn) close(); }, true);
+    addEventListener('pointerdown', (e) => { if (!panel.hidden && !panel.contains(e.target) && !boundBtn.contains(e.target)) close(); }, true);
     addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) close(); });
   }
   function sync() {
     if (!panel) return showBtn();
     panel.querySelector('#sndMusic').value = volMusic; panel.querySelector('#sndMusicV').textContent = volMusic;
     panel.querySelector('#sndSfx').value = volSfx; panel.querySelector('#sndSfxV').textContent = volSfx;
-    panel.querySelector('#sndMute').textContent = off ? '🔊 開啟聲音' : '🔇 全部靜音';
+    panel.querySelector('#sndMute').innerHTML = off ? ICON('sound') + ' 開啟聲音' : ICON('mute') + ' 全部靜音';
     panel.classList.toggle('off', off);
     showBtn();
   }
