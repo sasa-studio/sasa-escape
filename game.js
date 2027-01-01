@@ -1,8 +1,8 @@
 // 時之沙漏 序章「沙沙的房間」單人試玩
 // 純前端、無外部依賴。進度存在 localStorage。
 
-// 之後接 Google 表單時，把網址填進來；空字串會顯示「即將開放」。
-const EMAIL_FORM_URL = '';
+// 正式站（完整版）的網址：公開試玩站通關後從這裡接第 1 章
+const SITE = 'https://tokinosuna-server.fly.dev/escape/';
 const SAVE_KEY = 'sasa-escape-prologue-v1';
 
 // 謎題答案
@@ -78,7 +78,7 @@ function setSasa(face) { $('#sasaImg').setAttribute('href', `assets/chars/${face
 
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
-  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), 1800);
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), Math.max(1800, msg.length * 130));
 }
 
 // ---------- 道具 ----------
@@ -141,6 +141,13 @@ FX.ambient($('#plFx'));
 FX.taps($('#plSceneBox'), $('#plFx'), { canPeek: () => !S.done });
 document.querySelectorAll('#scene .hot').forEach((el) =>
   el.addEventListener('click', () => { if (!S.done) clickHot(el.dataset.hot); }));
+// 鍵盤：Tab 走到東西上，Enter 或空白鍵等於點一下；對話開著時哪裡按都是下一句
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const t = e.target, screen = !$('#screen').classList.contains('hidden');
+  if (!screen && !$('#dialog').classList.contains('hidden')) { e.preventDefault(); if (!e.repeat) nextLine(); return; }
+  if (t.closest && t.closest('#scene .hot')) { e.preventDefault(); if (!e.repeat && !S.done) clickHot(t.closest('.hot').dataset.hot); }
+});
 
 const talking = () => !$('#dialog').classList.contains('hidden');
 function clickHot(h) {
@@ -226,8 +233,10 @@ function openUnderbed() {
 function openCU(html, onReady) {
   $('#cuContent').innerHTML = html; $('#closeup').classList.remove('hidden');
   if (onReady) onReady($('#cuContent'));
+  // 用鍵盤或讀屏的人：焦點跟著進特寫畫面，關掉再回到剛才那樣東西
+  const from = document.activeElement; if (from && from.closest && from.closest('#scene .hot')) { closeCU.from = from; $('.cuClose').focus({ preventScroll: true }); }
 }
-function closeCU() { $('#closeup').classList.add('hidden'); }
+function closeCU() { $('#closeup').classList.add('hidden'); if (closeCU.from) closeCU.from.focus({ preventScroll: true }); closeCU.from = null; }
 $('.cuClose').onclick = closeCU;
 
 function openSheet() {
@@ -350,7 +359,12 @@ function openTub() {
       return false;
     };
     root.querySelector('.tryBtn').onclick = sift;
-    if (done) { root.querySelector('.tryBtn').remove(); root.querySelector('#siftArea').classList.remove('plIdle'); return; }
+    if (done) {
+      root.querySelector('.tryBtn').remove(); root.querySelector('#siftArea').classList.remove('plIdle');
+      // 第三次篩完、還沒演到結局的那 0.9 秒裡重新整理：篩沙鈕已經沒有了，打開沙浴盆就接著演，不然永遠過不了
+      if (!S.f.tubDone) setTimeout(() => { if (S.f.tubDone) return; closeCU(); finale(); }, 900);
+      return;
+    }
     FX.shaker(root.querySelector('#siftArea'), root.querySelector('.plSieve'), {
       need: SWINGS, grains: root.querySelector('.plGrains'),
       onSwing: (n) => { pip(n); Sfx.play('slide'); },
@@ -374,29 +388,23 @@ function finale() {
     ['sasa_think', '沙漏的沙不見了，所以今晚一直重來。'],
     ['sasa_ok', '去問嘎嘎吧。鎮上發生什麼事，嘎嘎一定知道。'],
     ['sasa_love', '謝謝你願意幫我。下一章，我們報社見。'],
-  ], () => { S.done = true; save(); Sfx.play('win'); showEnd(); });
+  ], () => { S.done = true; save(); Sfx.play('win'); showEnd(true); });
 }
 
-function showEnd() {
+// first＝剛剛通關（不是通關以後再打開這一頁）：只有這一次算進「通關」統計
+function showEnd(first) {
   const t = fmt(S.elapsed);
-  const form = window.SASA_FIREBASE
-    ? `<form id="signup"><p>第1章「嘎嘎的八卦報社」上線時通知你：</p>
-        <input type="email" id="signupEmail" required maxlength="100" placeholder="你的 Email" autocomplete="email">
-        <button class="big" type="submit">通知我</button><p id="signupMsg" class="small"></p></form>`
-    : EMAIL_FORM_URL
-    ? `<a class="big" href="${EMAIL_FORM_URL}" target="_blank" rel="noopener">留 Email，第1章上線通知我</a>`
-    : `<span class="big sub">第1章「嘎嘎的八卦報社」製作中</span>`;
-  // 完整版（私人 repo）的 index.html 有 <meta name="sasa-full">，通關直接接第1章；公開站沒有這行，維持 Email 通知
+  // 完整版（私人 repo）的 index.html 有 <meta name="sasa-full">，通關直接接第1章；公開站沒有這行，用完整網址連到正式站的第 1 章（老闆 2027-01-02 同意，原本是 Email 通知）
+  // 朋友不用先玩序章，第 1 章的大廳也不檢查序章紀錄，所以可以直接開房間
   const full = !!document.querySelector('meta[name="sasa-full"]');
-  const next = full ? `<a class="big" href="ch1/">前往第1章：<span class="nb">嘎嘎的八卦報社</span></a>` : form;
+  const next = full ? `<a class="big" href="ch1/">前往第1章：<span class="nb">嘎嘎的八卦報社</span></a>` : `<a class="big" href="${SITE}solo.html?ch=ch1">一個人玩第 1 章</a><br><a class="big sub" href="${SITE}ch1/">到正式站揪朋友</a>`;
   screen(`<img src="assets/chars/sasa_congrats.webp" alt="">
     <h2>序章通關</h2><p>通關時間 ${t}・用了 ${S.hints} 次提示</p>
-    <p>你幫沙沙找到了刻刻鎮鐘樓的金沙。<br>第1章要和一位朋友各用一支手機，連線合作解謎。</p>
+    <p>你幫沙沙找到了刻刻鎮鐘樓的金沙。<br>${full ? '第 1 章可以找朋友各用一支手機連線，也能一個人玩。' : '<span class="nb">第 1 章「嘎嘎的八卦報社」</span><span class="nb">現在就能接著玩。</span><br><span class="nb">想揪朋友，</span><span class="nb">到正式站開房間再傳連結。</span>'}</p>
     ${next}${full ? '<br><a class="big sub" href="chapters.html">章節地圖</a>' : ''}<br><button class="big sub" id="again">重新開始</button>`);
   FX.shower($('#screen')); // 金沙從上面灑下來
-  if (full) { recordCleared(); if (window.Stats) Stats.hit('clear'); }
+  if (full) { recordCleared(); if (first && window.Stats) Stats.hit('clear'); }
   $('#again').onclick = reset;
-  if ($('#signup')) $('#signup').onsubmit = submitEmail;
 }
 
 // 通關紀錄給章節地圖用（完整版才有地圖；格式同 common/polish.js）
@@ -406,25 +414,6 @@ function recordCleared() {
     all.prologue = { best: o.best != null ? Math.min(o.best, S.elapsed) : S.elapsed, hints: o.hints != null ? Math.min(o.hints, S.hints) : S.hints, times: (o.times || 0) + (o.at ? 0 : 1), at: o.at || Date.now() };
     localStorage.setItem(k, JSON.stringify(all));
   } catch { /* 無痕模式 */ }
-}
-
-// 把 email 存進 Firebase 的 signups（規則只允許新增，不能讀）
-async function submitEmail(e) {
-  e.preventDefault();
-  const email = $('#signupEmail').value.trim();
-  const msg = $('#signupMsg');
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msg.textContent = 'Email 格式好像不對'; return; }
-  const btn = $('#signup button'); btn.disabled = true; msg.textContent = '送出中…';
-  try {
-    const v = '10.14.1';
-    const { initializeApp, getApps } = await import(`https://www.gstatic.com/firebasejs/${v}/firebase-app.js`);
-    const db = await import(`https://www.gstatic.com/firebasejs/${v}/firebase-database.js`);
-    const app = getApps()[0] || initializeApp(window.SASA_FIREBASE);
-    await db.push(db.ref(db.getDatabase(app), 'signups'), { email, at: db.serverTimestamp(), from: 'prologue' });
-    $('#signup').innerHTML = '<p>收到了。第1章上線時沙沙會寫信給你。</p>';
-  } catch (err) {
-    console.warn(err); btn.disabled = false; msg.textContent = '送出失敗，請稍後再試一次';
-  }
 }
 
 // ---------- 提示 ----------
@@ -467,7 +456,7 @@ function startScreen() {
   screen(`<img src="assets/chars/sasa_hi2.webp" alt="">
     <h2>時之沙漏・序章<br>沙沙的房間</h2>
     <p>刻刻鎮外的沙丘鎮，燈節夜。<br><span class="plSeg">你路過一扇亮著燈的窗，</span><span class="plSeg">一隻小絨鼠探出頭來。</span></p>
-    <p style="font-size:14px;opacity:.7"><span class="plSeg">單人免費試玩・約 15 分鐘・</span><span class="plSeg">進度會自動保存</span></p>
+    <p style="font-size:14px;opacity:.7"><span class="plSeg">單人免費試玩・約 15 分鐘・</span><span class="plSeg">${document.querySelector('meta[name="sasa-full"]') ? '進度會自動儲存' : '進度只存在這個試玩站'}</span></p>
     <button class="big" id="go">${S.started ? '繼續' : '開始'}</button>
     ${S.started ? '<br><button class="big sub" id="restart">從頭開始</button>' : ''}`);
   $('#go').onclick = () => {
@@ -482,7 +471,14 @@ function startScreen() {
       ]);
     }
   };
-  const r = $('#restart'); if (r) r.onclick = reset;
+  // 「從頭開始」和「繼續」上下相鄰，很容易按錯：先問一次
+  const r = $('#restart');
+  if (r) r.onclick = () => {
+    const ask = document.createElement('span'); ask.id = 'restartAsk'; ask.style.display = 'inline-block';
+    ask.innerHTML = '<p style="margin:14px 0 8px">現在的進度會清掉，確定嗎？</p><button class="big sub" id="restartYes">從頭開始</button> <button class="big" id="restartNo">先不要</button>';
+    $('#go').classList.add('hidden'); r.replaceWith(ask);
+    $('#restartYes').onclick = reset; $('#restartNo').onclick = startScreen; $('#restartNo').focus();
+  };
 }
 function reset() { try { localStorage.removeItem(SAVE_KEY); } catch {} S = defaultState(); location.reload(); }
 $('#btnMenu').onclick = () => { if (!S.done) startScreen(); };
@@ -513,7 +509,8 @@ if (pointAt) setInterval(() => pointAt(guideNow()), 200);
 (function sceneScroll() {
   const wrap = $('#sceneWrap'), hintEl = $('#swipeHint');
   const center = () => { if (wrap.scrollWidth > wrap.clientWidth) wrap.scrollLeft = (wrap.scrollWidth - wrap.clientWidth) / 2; };
-  addEventListener('load', center); addEventListener('resize', center);
+  addEventListener('load', center);
+  let w = innerWidth; addEventListener('resize', () => { if (innerWidth === w) return; w = innerWidth; center(); }); // 只有轉向才置中；網址列收起來也會叫 resize，那時不要把房間捲走
   ['touchmove', 'wheel', 'pointerdown'].forEach((ev) => wrap.addEventListener(ev, () => hintEl.classList.add('gone'), { passive: true }));
 })();
 

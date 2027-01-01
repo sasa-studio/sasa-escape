@@ -31,11 +31,11 @@
       sfxBus.connect(ctx.destination); musicBus.connect(ctx.destination);
       musicBus.gain.value = 0; applyVolume(1.5); // 背景音樂慢慢淡入
     }
-    if (ctx.state === 'suspended') ctx.resume();
+    if (ctx.state !== 'running') ctx.resume(); // iPhone 接完電話、切 App 回來時是 interrupted，不是 suspended
     Music.start();
   };
   addEventListener('pointerdown', unlock, { capture: true });
-  addEventListener('keydown', unlock, { capture: true });
+  ['pointerup', 'touchend', 'keydown'].forEach((ev) => addEventListener(ev, unlock, { capture: true })); // iPhone 有時只認放開的那一下
 
   // 一個音：頻率、開始時間、長度、波形、音量；slide 是結束頻率（滑音）；out 是接到哪一條（預設音效）
   function tone(f, at, len, type = 'sine', vol = 0.18, slide = null, out = sfxBus, abs = false) {
@@ -207,7 +207,7 @@
     return s && { ...s, melody: s.melody.map(parseBar), bass: s.bass.split(' '), chords: s.chords.map((c) => (Array.isArray(c) ? c.map(chord) : chord(c))) };
   }
   // 切到別的分頁或手機鎖屏：音樂停，回來再接著放
-  document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) Music.stop(); else Music.start(); });
+  document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) return Music.stop(); if (ctx.state !== 'running') ctx.resume().catch(() => {}); Music.start(); });
 
   const VIBE = { bad: 60, ok: [30, 40, 30], win: [40, 60, 40, 60, 80], slide: 12, rattle: [15, 30, 15], clack: 25 };
   let buzz = true; // 震動開關（3D 原型的設定面板可以關）
